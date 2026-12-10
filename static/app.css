@@ -488,16 +488,11 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
 
 /* Entrance gate (online) */
 body.gated>:not(.gate):not(.intro):not(script){display:none!important}
-.gate{min-height:100dvh;display:grid;place-items:center;padding:24px;position:relative;overflow:hidden;
-  background:radial-gradient(120% 90% at 50% -20%,color-mix(in srgb,var(--bordeaux) 60%,#000) 0,var(--bordeaux) 70%)}
-.gate::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;
-  background:repeating-linear-gradient(45deg,transparent 0 18px,color-mix(in srgb,#fff 5%,transparent) 18px 19px)}
-.gate-inner{position:relative;width:min(400px,100%);display:flex;flex-direction:column;align-items:center;gap:26px}
-.gate-title{margin:0;text-align:center;font:400 clamp(40px,9vw,64px)/1.02 "DM Serif Display",serif;letter-spacing:-.01em;color:var(--fg)}
+.gate{min-height:100dvh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.gate-inner{display:flex;flex-direction:column;align-items:center;gap:30px}
+.gate-title{margin:0;text-transform:none;white-space:nowrap;font:400 clamp(26px,8vw,54px)/1 "DM Serif Display",serif;letter-spacing:-.01em;color:var(--fg)}
 .gate-title span{color:var(--hl)}
-.gate-box{--field:color-mix(in srgb,var(--card) 68%,#000);width:100%;display:flex;flex-direction:column;gap:14px;
-  padding:30px 28px;border-radius:22px;background:color-mix(in srgb,var(--card) 90%,transparent);
-  border:1px solid color-mix(in srgb,#fff 14%,transparent);box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.gate-box{width:min(360px,90vw);display:flex;flex-direction:column;gap:14px}
 /* welcome screen, same entrance as the portfolio */
 .intro{position:fixed;inset:0;z-index:9999;pointer-events:none}
 .intro-half{position:absolute;inset:0;background:var(--bordeaux);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;padding:0 8px;font-family:"DM Serif Display",serif;line-height:1;letter-spacing:-.01em;will-change:transform}
@@ -507,19 +502,19 @@ body.gated>:not(.gate):not(.intro):not(script){display:none!important}
 @media (max-width:600px){.intro .pg{font-size:17vw;line-height:1.05}.intro .w{font-size:9vw}}
 .intro .w{color:color-mix(in srgb,var(--hl) 45%,#fff);font-size:clamp(28px,6vw,72px)}
 .intro .pg{color:var(--hl);font-size:clamp(44px,11.5vw,168px)}
-.gate-text{margin:0 0 2px;color:var(--muted);font-size:15px;line-height:1.4}
+.gate-text{margin:0;color:var(--muted);font-size:15px;line-height:1.4}
 .gate-text:empty{display:none}
-.gate form{display:flex;flex-direction:column;gap:7px}
-.gate-label{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);margin-top:8px}
-.gate input{width:100%;background:var(--field);border:1px solid color-mix(in srgb,#fff 12%,transparent);border-radius:12px;
-  padding:13px 15px;color:var(--fg);font:400 16px/1.2 "DM Sans",system-ui,sans-serif;transition:border-color .2s,box-shadow .2s}
-.gate input::placeholder{color:color-mix(in srgb,var(--fg) 40%,transparent)}
-.gate input:focus-visible{outline:0;border-color:var(--hl);box-shadow:0 0 0 3px color-mix(in srgb,var(--hl) 30%,transparent)}
-/* no more ugly white autofill box: keep the dark field and light text */
+.gate form{display:flex;flex-direction:column;gap:6px}
+.gate-label{font-size:13px;color:var(--muted);margin-top:10px}
+.gate input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--muted);
+  padding:8px 2px;color:var(--fg);font:400 18px "DM Sans",system-ui,sans-serif;transition:border-color .2s}
+.gate input::placeholder{color:color-mix(in srgb,var(--fg) 30%,transparent)}
+.gate input:focus-visible{outline:0;border-bottom-color:var(--hl)}
+/* no ugly white autofill box: keep the plain field and light text */
 .gate input:-webkit-autofill,.gate input:-webkit-autofill:hover,.gate input:-webkit-autofill:focus{
-  -webkit-text-fill-color:var(--fg);caret-color:var(--fg);-webkit-box-shadow:0 0 0 1000px var(--field) inset;transition:background-color 9999s}
-.gate .primary{margin-top:14px;width:100%;text-align:center;text-decoration:none;border-radius:999px}
-.gate-error{color:var(--hl);min-height:1.2em;margin:0;font-size:14px;text-align:center}
+  -webkit-text-fill-color:var(--fg);caret-color:var(--fg);-webkit-box-shadow:0 0 0 1000px var(--bg) inset;transition:background-color 9999s}
+.gate .primary{margin-top:16px;width:100%;text-align:center;text-decoration:none;border-radius:999px}
+.gate-error{color:var(--hl);min-height:1.2em;margin:0;font-size:14px}
 .gate-error:empty{min-height:0}
 
 /* Classement */
