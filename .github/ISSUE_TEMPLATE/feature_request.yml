@@ -1,0 +1,14 @@
+name: Idea or new game
+description: Suggest a game, a reward, or a support for another AI tool
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it would be fun or useful

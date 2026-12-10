@@ -1,0 +1,4 @@
+data/
+__pycache__/
+# police sous licence personnelle, jamais redistribuée
+static/fonts/Thunder-*

@@ -1,0 +1,145 @@
+// Un Durable Object par joueur : son portefeuille et le journal de chaque mouvement de jetons.
+// Chaque action lit, modifie et enregistre le portefeuille sans attente intermédiaire :
+// deux onglets ou deux appareils ne peuvent pas dépenser deux fois la même mise.
+import { DurableObject } from "cloudflare:workers";
+import * as C from "./casino.js";
+
+const ACTIONS_PER_10S = 60;       // largement au-dessus d'un jeu normal, même le Crash qui interroge 4 fois par seconde
+const EARN_PER_HOUR = 400;        // plafond d'événements Claude Code acceptés par heure
+const LEDGER_KEEP = 5000;
+const BIG_WIN = 5000;             // gain net à partir duquel le salon l'annonce
+
+export class Player extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.hits = [];
+    this.pending = null;
+    this.highlights = [];
+    this.publishing = null;
+    ctx.blockConcurrencyWhile(async () => {
+      this.sql.exec(`
+        CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL,
+          kind TEXT NOT NULL, delta INTEGER NOT NULL, balance INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS earned (id TEXT PRIMARY KEY, ts INTEGER NOT NULL);
+      `);
+    });
+  }
+
+  get(key) {
+    const row = this.sql.exec("SELECT v FROM state WHERE k = ?", key).toArray()[0];
+    return row ? JSON.parse(row.v) : null;
+  }
+
+  put(key, value) {
+    this.sql.exec("INSERT INTO state (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", key, JSON.stringify(value));
+  }
+
+  load() {
+    return C.normalize(this.get("wallet") || C.defaultWallet());
+  }
+
+  write(w, kind, before) {
+    this.put("wallet", w);
+    if (w.balance !== before) {
+      this.sql.exec("INSERT INTO ledger (ts, kind, delta, balance) VALUES (?, ?, ?, ?)",
+        Math.floor(Date.now() / 1000), kind, w.balance - before, w.balance);
+      this.sql.exec("DELETE FROM ledger WHERE id <= (SELECT MAX(id) FROM ledger) - ?", LEDGER_KEEP);
+    }
+  }
+
+  save(w, kind, before) {
+    this.ctx.storage.transactionSync(() => this.write(w, kind, before));
+  }
+
+  limited() {
+    const t = Date.now();
+    this.hits = this.hits.filter(x => t - x < 10_000);
+    if (this.hits.length >= ACTIONS_PER_10S) return true;
+    this.hits.push(t);
+    return false;
+  }
+
+  setup(id, pseudo) {
+    this.put("profile", { id, pseudo });
+  }
+
+  wallet(since) {
+    const w = this.load();
+    const missionsBefore = w.missions.date;
+    const out = C.publicWallet(w, since);
+    if (w.missions.date !== missionsBefore) this.save(w, "jour", w.balance);
+    return out;
+  }
+
+  act(route, body) {
+    if (this.limited()) return { status: 429, body: { error: "Trop de requêtes, ralentis un peu" } };
+    const w = this.load(), before = w.balance, rankBefore = C.rankOf(w).index;
+    let result;
+    try {
+      result = C.handle(w, route, body);
+    } catch (e) {
+      if (e instanceof C.BetError) return { status: 400, body: { error: e.message } };
+      throw e;
+    }
+    if (!result) return { status: 404, body: { error: "Action inconnue" } };
+    this.save(w, route, before);
+    const net = (result.payout ?? 0) - (result.bet ?? result.total ?? 0);
+    const highlight = net >= BIG_WIN ? { game: route.replace(/^play\//, ""), amount: net } : null;
+    if (w.balance !== before || C.rankOf(w).index !== rankBefore) this.publish(w, highlight);
+    return { status: 200, body: result };
+  }
+
+  earn(event, eventId) {
+    const t = Math.floor(Date.now() / 1000);
+    this.sql.exec("DELETE FROM earned WHERE ts < ?", t - 3600);
+    if (this.sql.exec("SELECT 1 FROM earned WHERE id = ?", eventId).toArray().length) return { duplicate: true, ...this.summary() };
+    const count = this.sql.exec("SELECT COUNT(*) AS n FROM earned").one().n;
+    if (count >= EARN_PER_HOUR) return { capped: true, ...this.summary() };
+    const w = this.load(), before = w.balance;
+    const gained = C.earn(w, event);
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("INSERT INTO earned (id, ts) VALUES (?, ?)", eventId, t);
+      this.write(w, "claude", before);
+    });
+    if (gained) this.publish(w, null);
+    return { gained, ...this.summary(w) };
+  }
+
+  summary(w = this.load()) {
+    return { balance: w.balance, rank: C.rankOf(w).name };
+  }
+
+  ledger(limit = 50) {
+    return this.sql.exec("SELECT ts, kind, delta, balance FROM ledger ORDER BY id DESC LIMIT ?", Math.min(limit, 500)).toArray();
+  }
+
+  // un seul envoi vers le salon à la fois : pendant une rafale, seul le dernier état part,
+  // et les gros gains attendent leur tour dans une file pour qu'aucun ne se perde
+  publish(w, highlight) {
+    const profile = this.get("profile");
+    if (!profile) return;
+    this.pending = { id: profile.id, data: { pseudo: profile.pseudo, balance: w.balance, rank: C.rankOf(w).name, biggest_win: w.biggest_win } };
+    if (highlight) this.highlights.push(highlight);
+    if (!this.publishing) {
+      this.publishing = this.flush().finally(() => { this.publishing = null; });
+      this.ctx.waitUntil(this.publishing);
+    }
+  }
+
+  async flush() {
+    const lobby = this.env.LOBBY.getByName("lobby");
+    while (this.pending || this.highlights.length) {
+      const p = this.pending || this.lastSent, h = this.highlights.shift() || null;
+      this.pending = null;
+      if (!p) return;
+      this.lastSent = p;
+      try { await lobby.update(p.id, p.data, h); } catch (e) { console.error("salon injoignable", e.message); }
+    }
+  }
+
+  async destroy() {
+    await this.ctx.storage.deleteAll();
+  }
+}

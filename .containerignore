@@ -1,0 +1,10 @@
+.git
+data
+**/__pycache__
+tests
+*.md
+install.sh
+earn.py
+statusline.py
+.env
+.env.*

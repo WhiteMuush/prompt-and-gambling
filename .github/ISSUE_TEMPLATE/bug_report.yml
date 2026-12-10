@@ -1,0 +1,37 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: dropdown
+    id: version
+    attributes:
+      label: Which version?
+      options: [Local (Python / Podman), Online (Cloudflare Workers)]
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Which AI tool?
+      options: [Claude Code, OpenCode, Not related]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open Crash\n2. Set auto cash-out to 2,5\n3. ..."
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Browser and OS
+      placeholder: Firefox 140 on Fedora 43
+  - type: markdown
+    attributes:
+      value: Never paste your hook token, session cookie or admin token here.
