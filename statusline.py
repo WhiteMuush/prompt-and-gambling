@@ -10,7 +10,7 @@ try:
     from wallet import WALLET, rank_of
     w = json.loads(WALLET.read_text())
     w.setdefault("wagered_total", 0)
-    solde = f"{w['balance']:,}"
-    print(f"🎰 \033[1m{solde}\033[0m \033[2m{rank_of(w)['name']}\033[0m")
+    balance = f"{w['balance']:,}"
+    print(f"🎰 \033[1m{balance}\033[0m \033[2m{rank_of(w)['name']}\033[0m")
 except Exception:
     print("🎰")

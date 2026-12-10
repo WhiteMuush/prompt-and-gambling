@@ -1,4 +1,4 @@
-"""Hook Claude Code : crédite des jetons à chaque activité. Ne doit jamais bloquer Claude."""
+"""Claude Code hook: credits tokens for every activity. Must never block Claude."""
 import json
 import sys
 import time

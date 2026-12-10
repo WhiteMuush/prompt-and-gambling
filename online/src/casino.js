@@ -1,10 +1,10 @@
-// Règles du casino, portées depuis server.py et wallet.py.
-// Toutes les fonctions travaillent sur un portefeuille `w` en mémoire ; le stockage est ailleurs.
+// Casino rules, ported from server.py and wallet.py.
+// Every function works on an in-memory wallet `w`; storage lives elsewhere.
 import { rng } from "./rng.js";
 
 export class BetError extends Error {}
 
-// remplaçables par les tests, comme new_shoe et now dans la version Python
+// replaceable by the tests, like new_shoe and now in the Python version
 export const deps = {
   now: () => Date.now() / 1000,
   newShoe: () => rng.shuffle(deck(6)),
@@ -31,7 +31,7 @@ export function today(ts = deps.now()) {
 export const START_BALANCE = 1000;
 export const JACKPOT_SEED = 5000;
 
-// nom, seuil misé, bonus sur les gains Claude (%), bonus du jour
+// name, amount bet threshold, bonus on AI earnings (%), daily bonus
 export const RANKS = [
   ["Visitor", 0, 0, 200],
   ["Regular", 5_000, 10, 300],
@@ -98,7 +98,7 @@ export function addHistory(w, game, bet, payout, detail) {
   const before = rankOf(w).index;
   w.wagered_total += bet;
   if (rankOf(w).index > before) {
-    // chaque nouveau rang offre un Coffre noir
+    // each new rank gives a Black chest
     w.free_chests.noir = (w.free_chests.noir || 0) + 1;
     addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
   }
@@ -107,7 +107,7 @@ export function addHistory(w, game, bet, payout, detail) {
   w.biggest_win = Math.max(w.biggest_win, payout - bet);
 }
 
-// tirage du jour reproductible : les mêmes missions toute la journée
+// reproducible daily draw: the same missions all day
 function seeded(str) {
   let h = 2166136261;
   for (const c of str) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
@@ -151,8 +151,8 @@ export function stake(w, amount) {
 /* ================= Gains Claude Code ================= */
 
 export const REWARDS = { Stop: [25, "Reply finished"], PostToolUse: [5, "Tool used"] };
-// une très grosse journée d'IA rapporte environ 6 000 : au-delà, rien. Un script qui simule des événements
-// ne gagne donc jamais plus qu'un vrai gros utilisateur.
+// a very big AI day earns about 6,000: beyond that, nothing. A script that fakes events
+// therefore never earns more than a real heavy user.
 export const AI_DAILY_CAP = 6000;
 
 export function earn(w, event) {
@@ -189,7 +189,7 @@ export function earn(w, event) {
   return gained;
 }
 
-/* ================= Machine à sous (RTP ≈ 95,7 %) ================= */
+/* ================= Slots (RTP ≈ 95.7%) ================= */
 
 const SYMBOLS = { cherry: 30, lemon: 25, bell: 18, star: 12, diamond: 8, seven: 5, spark: 2 };
 const TRIPLE = { cherry: 5, lemon: 8, bell: 15, star: 30, diamond: 60, seven: 150, spark: 777 };
@@ -216,7 +216,7 @@ export function playSlots(w, body) {
   } else {
     bet = body.bet;
     stake(w, bet);
-    // 2 % de chaque mise payante nourrit le jackpot progressif
+    // 2% of every paid bet feeds the progressive jackpot
     w.jackpot += Math.max(1, floor(bet * 2 / 100));
   }
   const names = Object.keys(SYMBOLS), weights = Object.values(SYMBOLS);
@@ -246,7 +246,7 @@ export function playSlots(w, body) {
   return { reels, multiplier: mult, label, payout, free, jackpot_won: jackpot, lucky, near_miss: near };
 }
 
-/* ================= Roulette européenne ================= */
+/* ================= European roulette ================= */
 
 const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
@@ -297,7 +297,7 @@ export function playRoulette(w, body) {
   return { number: n, color, payout, total, refund };
 }
 
-/* ================= Blackjack (6 jeux, croupier reste sur 17, BJ payé 3:2) ================= */
+/* ================= Blackjack (6 decks, dealer stands on 17, BJ pays 3:2) ================= */
 
 export function total(cards) {
   let t = 0, aces = 0;
@@ -385,7 +385,7 @@ export function playBlackjack(w, body) {
     w.bj_hand = h;
     const pbj = total(player) === 21, dbj = total(h.dealer) === 21;
     if (h.dealer[0][0] === "A" && !pbj) {
-      // As visible : le croupier propose l'assurance avant de regarder sa carte cachée
+      // Ace showing: the dealer offers insurance before checking the hole card
       h.offer = true;
       return bjView(h);
     }
@@ -402,7 +402,7 @@ export function playBlackjack(w, body) {
     }
     h.offer = false;
     if (total(h.dealer) === 21) {
-      // l'assurance paie 2 pour 1 : mise d'assurance rendue plus deux fois sa valeur
+      // insurance pays 2 to 1: insurance bet returned plus twice its value
       w.balance += (h.insured || 0) * 3;
       return bjFinish(w, h, "lose");
     }
@@ -539,7 +539,7 @@ export function playCrash(w, body) {
   throw new BetError("Unknown action");
 }
 
-/* ================= Vidéo poker, Jacks or Better 9/6 ================= */
+/* ================= Video poker, Jacks or Better 9/6 ================= */
 
 export const POKER_PAY = { royal: 800, straight_flush: 50, four: 25, full: 9, flush: 6, straight: 4, three: 3, two_pair: 2, jacks: 1 };
 const POKER_NAMES = { royal: "Royal flush", straight_flush: "Straight flush", four: "Four of a kind", full: "Full house",
@@ -769,7 +769,7 @@ export function publicShop() {
   };
 }
 
-// point d'entrée unique pour une action de jeu ou de boutique
+// single entry point for a game or shop action
 export function handle(w, route, body) {
   const fn = route.startsWith("play/") ? Object.hasOwn(GAMES, route.slice(5)) && GAMES[route.slice(5)]
     : Object.hasOwn(ACTIONS, route) && ACTIONS[route];

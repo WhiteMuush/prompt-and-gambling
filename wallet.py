@@ -1,4 +1,4 @@
-"""Portefeuille partagé entre le serveur du casino et le hook Claude Code."""
+"""Wallet shared between the casino server and the Claude Code hook."""
 import fcntl
 import json
 import os
@@ -12,7 +12,7 @@ LOCK = DATA / "wallet.lock"
 START_BALANCE = 1000
 JACKPOT_SEED = 5000
 
-# rangs de la Maison : seuil en jetons misés, bonus sur les gains Claude, bonus du jour
+# House ranks: threshold in tokens bet, bonus on AI earnings, daily bonus
 RANKS = [
     ("Visitor", 0, 0, 200),
     ("Regular", 5_000, 10, 300),
@@ -58,7 +58,7 @@ def _default():
 
 @contextmanager
 def wallet():
-    """Ouvre le portefeuille sous verrou exclusif et l'enregistre en sortie."""
+    """Opens the wallet under an exclusive lock and saves it on exit."""
     DATA.mkdir(parents=True, exist_ok=True)
     with open(LOCK, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -69,7 +69,7 @@ def wallet():
         except FileNotFoundError:
             w = _default()
         except json.JSONDecodeError:
-            # on garde le fichier abîmé de côté plutôt que d'effacer le solde
+            # keep the damaged file aside rather than wiping the balance
             (DATA / f"wallet.corrupt-{int(time.time())}.json").write_text(raw)
             w, raw = _default(), None
         for k, v in _default().items():
@@ -94,7 +94,7 @@ def add_history(w, game, bet, payout, detail):
     before = rank_of(w)["index"]
     w["wagered_total"] += bet
     if rank_of(w)["index"] > before:
-        # chaque nouveau rang offre un Coffre noir
+        # each new rank gives a Black chest
         w["free_chests"]["noir"] = w["free_chests"].get("noir", 0) + 1
         add_event(w, 0, f"Rank {rank_of(w)['name']}", "rank")
     if bet:

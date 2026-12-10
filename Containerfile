@@ -1,4 +1,4 @@
-# Une seule étape : le casino n'utilise que la bibliothèque standard, il n'y a rien à compiler.
+# Single stage: the casino only uses the standard library, there is nothing to build.
 FROM docker.io/library/python:3.13.18-slim@sha256:e123d49d13f666b842ae2b925bf30703910481c67c89edc0a6b42e09d2b2168d
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

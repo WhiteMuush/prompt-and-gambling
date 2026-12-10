@@ -1,5 +1,5 @@
-// Registre : invitations, joueurs, sessions et jetons de hook.
-// Ne reçoit et ne stocke que des empreintes SHA-256, jamais un secret en clair.
+// Registry: invites, players, sessions and hook tokens.
+// Only receives and stores SHA-256 hashes, never a secret in clear.
 import { DurableObject } from "cloudflare:workers";
 
 const DAY = 86400;
@@ -27,14 +27,14 @@ export class Registry extends DurableObject {
     });
   }
 
-  // une invitation « admin » donne au joueur le droit d'inviter à son tour
+  // an "admin" invite lets the player invite others in turn
   createInvite(hash, label, admin = false) {
     this.sql.exec("INSERT INTO invites (hash, label, created, expires, admin) VALUES (?, ?, ?, ?, ?)",
       hash, label, now(), now() + INVITE_TTL, admin ? 1 : 0);
     return { expires: now() + INVITE_TTL };
   }
 
-  // l'invitation est consommée dans la même opération que la création du joueur : un seul usage possible
+  // the invite is consumed in the same operation that creates the player: single use only
   join(inviteHash, pseudo, pass, playerId, sessionHash) {
     const inv = this.sql.exec("SELECT * FROM invites WHERE hash = ?", inviteHash).toArray()[0];
     if (!inv || inv.used_by || inv.expires < now()) return { error: "Invite invalid, expired or already used" };
@@ -50,7 +50,7 @@ export class Registry extends DurableObject {
     return { id: playerId, pseudo, admin: !!inv.admin };
   }
 
-  // session glissante : prolongée au plus une fois par jour pour limiter les écritures
+  // sliding session: extended at most once a day to limit writes
   session(hash) {
     const row = this.sql.exec(`SELECT s.player_id AS id, s.expires, s.last_seen, p.pseudo, p.admin FROM sessions s
       JOIN players p ON p.id = s.player_id WHERE s.hash = ? AND p.disabled = 0`, hash).toArray()[0];
@@ -65,7 +65,7 @@ export class Registry extends DurableObject {
     return { id: row.id, pseudo: row.pseudo, admin: !!row.admin };
   }
 
-  // le mot de passe est vérifié par le Worker (calcul PBKDF2), le registre ne fait que compter les échecs
+  // the Worker checks the password (PBKDF2), the registry only counts failures
   credentials(pseudo) {
     const row = this.sql.exec("SELECT id, pseudo, pass, locked_until FROM players WHERE pseudo = ? AND disabled = 0", pseudo).toArray()[0];
     if (!row) return null;
@@ -73,7 +73,7 @@ export class Registry extends DurableObject {
   }
 
   loginFailed(playerId) {
-    // 5 erreurs d'affilée : compte bloqué 15 minutes
+    // 5 failures in a row: account locked for 15 minutes
     this.sql.exec(`UPDATE players SET
       locked_until = CASE WHEN fails + 1 >= 5 THEN ? ELSE locked_until END,
       fails = CASE WHEN fails + 1 >= 5 THEN 0 ELSE fails + 1 END WHERE id = ?`, now() + 15 * 60, playerId);
@@ -87,7 +87,7 @@ export class Registry extends DurableObject {
     });
   }
 
-  // nouveau mot de passe posé par l'admin : déconnecte partout
+  // new password set by the admin: signs out everywhere
   setPassword(playerId, pass) {
     const row = this.sql.exec("SELECT pseudo FROM players WHERE id = ? AND disabled = 0", playerId).toArray()[0];
     if (!row) return null;
@@ -102,19 +102,19 @@ export class Registry extends DurableObject {
     this.sql.exec("DELETE FROM sessions WHERE hash = ?", hash);
   }
 
-  // un seul jeton par joueur : en créer un nouveau révoque l'ancien
+  // one token per player: creating a new one revokes the old one
   setHookToken(playerId, hash) {
     this.sql.exec("INSERT INTO hook_tokens (hash, player_id, created) VALUES (?, ?, ?) " +
       "ON CONFLICT(player_id) DO UPDATE SET hash = excluded.hash, created = excluded.created", hash, playerId, now());
   }
 
-  // code d'installation : 15 minutes, un seul usage, un seul en cours par joueur
+  // setup code: 15 minutes, single use, one pending per player
   createSetupCode(playerId, hash) {
     this.sql.exec("INSERT INTO setup_codes (hash, player_id, expires) VALUES (?, ?, ?) " +
       "ON CONFLICT(player_id) DO UPDATE SET hash = excluded.hash, expires = excluded.expires", hash, playerId, now() + SETUP_TTL);
   }
 
-  // le code est échangé contre le jeton de hook dans la même transaction : il ne sert qu'une fois
+  // the code is swapped for the hook token in the same transaction: it only works once
   redeemSetupCode(codeHash, tokenHash) {
     const row = this.sql.exec(`SELECT c.player_id AS id, c.expires, p.pseudo FROM setup_codes c
       JOIN players p ON p.id = c.player_id WHERE c.hash = ? AND p.disabled = 0`, codeHash).toArray()[0];
@@ -145,7 +145,7 @@ export class Registry extends DurableObject {
     });
   }
 
-  // révoquer coupe tous les accès sans effacer les données
+  // revoking cuts all access without erasing data
   revokePlayer(playerId) {
     const row = this.sql.exec("SELECT pseudo FROM players WHERE id = ?", playerId).toArray()[0];
     if (!row) return null;

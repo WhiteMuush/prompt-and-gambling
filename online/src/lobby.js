@@ -1,5 +1,5 @@
-// Salon : classement et fil des gros gains, diffusés en direct par WebSocket.
-// Seuls le pseudo, le solde, le rang et le plus gros gain sortent d'ici.
+// Lobby: leaderboard and big wins feed, broadcast live over WebSocket.
+// Only the nickname, balance, rank and biggest win leave this place.
 import { DurableObject } from "cloudflare:workers";
 
 const FEED_KEEP = 20;
@@ -29,7 +29,7 @@ export class Lobby extends DurableObject {
   broadcast(msg) {
     const raw = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
-      try { ws.send(raw); } catch { /* connexion déjà fermée */ }
+      try { ws.send(raw); } catch { /* connection already closed */ }
     }
   }
 
@@ -55,7 +55,7 @@ export class Lobby extends DurableObject {
     return this.snapshot();
   }
 
-  // le Worker a déjà vérifié la session avant de transmettre la demande de connexion
+  // the Worker already checked the session before forwarding the connection request
   async fetch(request) {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket attendu", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
@@ -64,12 +64,12 @@ export class Lobby extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // le navigateur n'envoie rien d'utile : on ignore tout sauf le ping de maintien
+  // the browser sends nothing useful: ignore everything but the keepalive ping
   webSocketMessage(ws, msg) {
     if (msg === "ping") ws.send("pong");
   }
 
   webSocketClose(ws, code) {
-    try { ws.close(code === 1005 ? 1000 : code, "fin"); } catch { /* déjà fermé */ }
+    try { ws.close(code === 1005 ? 1000 : code, "bye"); } catch { /* already closed */ }
   }
 }

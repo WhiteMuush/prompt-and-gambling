@@ -1,4 +1,4 @@
-"""Tests du hook Claude Code, lancé comme le fait Claude Code (JSON sur l'entrée standard)."""
+"""Tests of the Claude Code hook, run the way Claude Code runs it (JSON on standard input)."""
 import json
 import os
 import subprocess
@@ -31,18 +31,18 @@ class Earn(unittest.TestCase):
         w.update(over)
         (Path(self.dir) / "wallet.json").write_text(json.dumps(w))
 
-    def test_bonus_du_jour_une_seule_fois(self):
+    def test_daily_bonus_only_once(self):
         self.hook({"hook_event_name": "Stop"})
         self.hook({"hook_event_name": "Stop"})
         w = self.wallet()
         self.assertEqual(w["balance"], 1000 + 200 + 25 + 25)
 
-    def test_outil_rapporte_5(self):
+    def test_tool_earns_5(self):
         self.seed(balance=0)
         self.hook({"hook_event_name": "PostToolUse", "tool_name": "Bash"})
         self.assertEqual(self.wallet()["balance"], 5)
 
-    def test_bonus_de_rang(self):
+    def test_rank_bonus(self):
         self.seed(balance=0, wagered_total=25_000)
         self.hook({"hook_event_name": "Stop"})
         self.assertEqual(self.wallet()["balance"], 30)
@@ -55,7 +55,7 @@ class Earn(unittest.TestCase):
         self.hook({"hook_event_name": "Stop"})
         self.assertEqual(self.wallet()["balance"], 50)
 
-    def test_entree_cassee_ne_bloque_pas_claude(self):
+    def test_broken_input_does_not_block_claude(self):
         r = subprocess.run([sys.executable, str(ROOT / "earn.py")], input="pas du json",
                            text=True, env=self.env, capture_output=True, timeout=10)
         self.assertEqual(r.returncode, 0)

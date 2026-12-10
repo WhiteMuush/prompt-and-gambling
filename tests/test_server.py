@@ -1,4 +1,4 @@
-"""Tests du casino sur un portefeuille jetable : python3 -m unittest discover tests"""
+"""Casino tests on a throwaway wallet : python3 -m unittest discover tests"""
 import importlib
 import os
 import sys
@@ -37,33 +37,33 @@ class Slots(unittest.TestCase):
     def setUp(self):
         fresh(balance=1000)
 
-    def test_mise_debitee_et_gain_credite(self):
+    def test_bet_debited_win_credited(self):
         r = call(S.play_slots, {"bet": 10})
         self.assertEqual(r["balance"], 1000 - 10 + r["payout"])
 
-    def test_solde_insuffisant(self):
+    def test_not_enough_tokens(self):
         with self.assertRaises(S.BetError):
             call(S.play_slots, {"bet": 5000})
 
-    def test_mise_invalide(self):
+    def test_invalid_bet(self):
         for bad in (0, -5, 1.5, "10", None):
             with self.assertRaises(S.BetError):
                 call(S.play_slots, {"bet": bad})
 
-    def test_tour_offert_ne_coute_rien(self):
+    def test_free_spin_costs_nothing(self):
         fresh(balance=0, boosts={"free_spins": 1, "lucky": 0, "insurance": 0, "claude_x2_until": 0})
         r = call(S.play_slots, {"free": True})
         self.assertTrue(r["free"])
         self.assertEqual(r["balance"], r["payout"])
         self.assertEqual(state()["boosts"]["free_spins"], 0)
 
-    def test_jackpot_alimente_par_les_mises(self):
+    def test_jackpot_fed_by_bets(self):
         before = state()["jackpot"]
         call(S.play_slots, {"bet": 100})
         after = state()["jackpot"]
         self.assertTrue(after == before + 2 or after == W.JACKPOT_SEED)
 
-    def test_porte_bonheur_double_un_vrai_gain(self):
+    def test_lucky_charm_doubles_real_win(self):
         fresh(balance=1000, boosts={"free_spins": 0, "lucky": 1, "insurance": 0, "claude_x2_until": 0})
         S.rng.choices = lambda names, weights, k: ["star"] * 3
         try:
@@ -73,7 +73,7 @@ class Slots(unittest.TestCase):
         self.assertEqual(r["payout"], 10 * 30 * 2)
         self.assertEqual(state()["boosts"]["lucky"], 0)
 
-    def test_retour_theorique(self):
+    def test_theoretical_return(self):
         from itertools import product
         total = sum(S.SYMBOLS.values())
         rtp = sum(S.SYMBOLS[a] * S.SYMBOLS[b] * S.SYMBOLS[c] / total ** 3 * S.slot_pay([a, b, c])[0]
@@ -85,18 +85,18 @@ class Roulette(unittest.TestCase):
     def setUp(self):
         fresh(balance=1000)
 
-    def test_paiements(self):
+    def test_payouts(self):
         self.assertEqual(S.roulette_win("number", 7, 7), (True, 36))
         self.assertEqual(S.roulette_win("red", None, 0), (False, 0))
         self.assertEqual(S.roulette_win("dozen", 2, 13)[0], True)
         self.assertEqual(S.roulette_win("column", 1, 34)[0], True)
 
-    def test_pari_inconnu_refuse_sans_debit(self):
+    def test_unknown_bet_refused_without_debit(self):
         with self.assertRaises(S.BetError):
             call(S.play_roulette, {"bets": [{"type": "triche", "amount": 10}]})
         self.assertEqual(state()["balance"], 1000)
 
-    def test_assurance_rend_la_moitie(self):
+    def test_insurance_gives_back_half(self):
         fresh(balance=1000, boosts={"free_spins": 0, "lucky": 0, "insurance": 1, "claude_x2_until": 0})
         S.rng.randrange = lambda n: 0
         try:
@@ -116,12 +116,12 @@ class Blackjack(unittest.TestCase):
     def tearDown(self):
         S.new_shoe = self._shoe
 
-    def test_totaux(self):
+    def test_totals(self):
         self.assertEqual(S.total([("A", "S"), ("K", "H")]), 21)
         self.assertEqual(S.total([("A", "S"), ("A", "H"), ("9", "C")]), 21)
         self.assertEqual(S.total([("10", "S"), ("6", "H"), ("9", "C")]), 25)
 
-    def test_main_survit_au_redemarrage(self):
+    def test_hand_survives_restart(self):
         r = call(S.play_blackjack, {"action": "deal", "bet": 50})
         if r.get("done"):
             return
@@ -129,13 +129,13 @@ class Blackjack(unittest.TestCase):
         r = call(S.play_blackjack, {"action": "stand"})
         self.assertTrue(r["done"])
 
-    def test_pas_de_double_distribution(self):
+    def test_no_double_deal(self):
         r = call(S.play_blackjack, {"action": "deal", "bet": 50})
         if not r.get("done"):
             with self.assertRaises(S.BetError):
                 call(S.play_blackjack, {"action": "deal", "bet": 50})
 
-    def test_doubler_debite_deux_fois(self):
+    def test_double_debits_twice(self):
         r = call(S.play_blackjack, {"action": "deal", "bet": 50})
         if r.get("done"):
             return
@@ -144,49 +144,49 @@ class Blackjack(unittest.TestCase):
         self.assertEqual(r["balance"], 900 + r["payout"])
 
 
-class Maison(unittest.TestCase):
+class House(unittest.TestCase):
     def setUp(self):
         fresh(balance=50000, wagered_total=0)
 
-    def test_achat_boost(self):
+    def test_buy_boost(self):
         r = call(S.shop_buy, {"id": "free10"})
         self.assertEqual(r["balance"], 50000 - 600)
         self.assertEqual(state()["boosts"]["free_spins"], 10)
 
-    def test_rang_requis(self):
+    def test_rank_required(self):
         with self.assertRaises(S.BetError):
             call(S.shop_buy, {"id": "theme:tapis"})
 
-    def test_cosmetique_pas_achete_deux_fois(self):
+    def test_cosmetic_not_bought_twice(self):
         call(S.shop_buy, {"id": "theme:nuit"})
         with self.assertRaises(S.BetError):
             call(S.shop_buy, {"id": "theme:nuit"})
 
-    def test_exclusif_pas_en_vente(self):
+    def test_exclusive_not_for_sale(self):
         with self.assertRaises(S.BetError):
             call(S.shop_buy, {"id": "theme:or"})
 
-    def test_equiper_seulement_possede(self):
+    def test_equip_only_owned(self):
         with self.assertRaises(S.BetError):
             call(S.shop_equip, {"id": "back:noir"})
 
-    def test_coffre_offert_gratuit(self):
+    def test_free_chest_costs_nothing(self):
         fresh(balance=0, free_chests={"maison": 1, "noir": 0})
         r = call(S.shop_chest, {"chest": "maison"})
         self.assertIn("label", r["reward"])
         self.assertEqual(state()["free_chests"]["maison"], 0)
 
-    def test_coffre_noir_verrouille(self):
+    def test_black_chest_locked(self):
         with self.assertRaises(S.BetError):
             call(S.shop_chest, {"chest": "noir"})
 
-    def test_coffres_rendent_moins_que_le_prix(self):
+    def test_chests_return_less_than_price(self):
         for chest in S.CHESTS.values():
             tot = sum(t[0] for t in chest["table"])
             tokens = sum(t[0] * t[2] for t in chest["table"] if t[1] == "tokens") / tot
             self.assertLess(tokens, chest["price"])
 
-    def test_mission_reclamee_une_fois(self):
+    def test_mission_claimed_once(self):
         with W.wallet() as w:
             W.ensure_missions(w)
             m = w["missions"]["list"][0]
@@ -196,7 +196,7 @@ class Maison(unittest.TestCase):
         with self.assertRaises(S.BetError):
             call(S.missions_claim, {"id": mid})
 
-    def test_rangs(self):
+    def test_ranks(self):
         fresh(wagered_total=25_000)
         self.assertEqual(W.rank_of(state())["name"], "Insider")
 
@@ -206,7 +206,7 @@ if __name__ == "__main__":
 
 
 def rig(*cards):
-    """Sabot truqué : les cartes sortent dans l'ordre donné (joueur, joueur, croupier, croupier, puis tirages)."""
+    """Rigged shoe: cards come out in the given order (player, player, dealer, dealer, then draws)."""
     deck = [(c, "S") for c in cards]
     filler = [("2", "C")] * (40 - len(deck))
     S.new_shoe = lambda: filler + deck[::-1]
@@ -220,7 +220,7 @@ class Split(unittest.TestCase):
     def tearDown(self):
         S.new_shoe = self._shoe
 
-    def test_separer_cree_deux_mains_et_debite(self):
+    def test_split_creates_two_hands_and_debits(self):
         rig("8", "8", "10", "7", "3", "2")
         r = call(S.play_blackjack, {"action": "deal", "bet": 50})
         self.assertTrue(r["can_split"])
@@ -235,27 +235,27 @@ class Split(unittest.TestCase):
         self.assertEqual([h["outcome"] for h in r["hands"]], ["lose", "lose"])
         self.assertEqual(r["balance"], 900)
 
-    def test_separer_refuse_si_cartes_differentes(self):
+    def test_split_refused_if_cards_differ(self):
         rig("8", "9", "10", "7")
         call(S.play_blackjack, {"action": "deal", "bet": 50})
         with self.assertRaises(S.BetError):
             call(S.play_blackjack, {"action": "split"})
 
-    def test_figures_de_meme_valeur_se_separent(self):
+    def test_same_value_faces_can_split(self):
         rig("K", "10", "9", "7", "A", "9")
         r = call(S.play_blackjack, {"action": "deal", "bet": 50})
         self.assertTrue(r["can_split"])
 
-    def test_as_separes_une_carte_puis_fin(self):
+    def test_split_aces_one_card_then_done(self):
         rig("A", "A", "10", "7", "K", "9")
         call(S.play_blackjack, {"action": "deal", "bet": 50})
         r = call(S.play_blackjack, {"action": "split"})
         self.assertTrue(r["done"])
-        # 21 après séparation paie 1 pour 1, pas 3 pour 2
+        # 21 after a split pays 1 to 1, not 3 to 2
         self.assertEqual([h["outcome"] for h in r["hands"]], ["win", "win"])
         self.assertEqual(r["payout"], 50 * 2 + 50 * 2)
 
-    def test_doubler_apres_separation(self):
+    def test_double_after_split(self):
         rig("8", "8", "10", "7", "3", "2", "10", "10")
         call(S.play_blackjack, {"action": "deal", "bet": 50})
         call(S.play_blackjack, {"action": "split"})
@@ -264,20 +264,20 @@ class Split(unittest.TestCase):
         self.assertEqual(r["active"], 1)
         r = call(S.play_blackjack, {"action": "double"})
         self.assertTrue(r["done"])
-        # 8+3+10 = 21 et 8+2+10 = 20 contre 17 : deux mains gagnées à 100
+        # 8+3+10 = 21 and 8+2+10 = 20 against 17: two hands won at 100
         self.assertEqual(r["payout"], 400)
         self.assertEqual(r["balance"], 1000 - 200 + 400)
 
 
-class Recompenses(unittest.TestCase):
-    def test_coffre_offert_chaque_jour_une_fois(self):
+class Rewards(unittest.TestCase):
+    def test_free_chest_once_a_day(self):
         fresh(balance=0, daily_chest="")
         with W.wallet() as w:
             S.public_wallet(w)
             S.public_wallet(w)
         self.assertEqual(state()["free_chests"]["maison"], 1)
 
-    def test_nouveau_rang_offre_un_coffre_noir(self):
+    def test_new_rank_gives_black_chest(self):
         fresh(balance=10_000, wagered_total=4_990)
         call(S.play_slots, {"bet": 20})
         self.assertEqual(W.rank_of(state())["name"], "Regular")
@@ -292,12 +292,12 @@ class Mines(unittest.TestCase):
     def tearDown(self):
         del S.rng.sample
 
-    def test_multiplicateur(self):
+    def test_multiplier(self):
         self.assertAlmostEqual(S.mines_mult(0, 3), 1.0)
         self.assertAlmostEqual(S.mines_mult(1, 3), 0.97 * 25 / 22, places=6)
         self.assertGreater(S.mines_mult(2, 3), S.mines_mult(1, 3))
 
-    def test_partie_gagnee(self):
+    def test_game_won(self):
         r = call(S.play_mines, {"action": "start", "bet": 100, "mines": 3})
         self.assertEqual(r["balance"], 900)
         r = call(S.play_mines, {"action": "reveal", "index": 10})
@@ -308,7 +308,7 @@ class Mines(unittest.TestCase):
         self.assertEqual(r["balance"], 900 + r["payout"])
         self.assertEqual(sorted(r["mines"]), [0, 1, 2])
 
-    def test_mine_fait_perdre(self):
+    def test_mine_loses(self):
         call(S.play_mines, {"action": "start", "bet": 100, "mines": 3})
         r = call(S.play_mines, {"action": "reveal", "index": 1})
         self.assertFalse(r["safe"])
@@ -317,13 +317,13 @@ class Mines(unittest.TestCase):
         with self.assertRaises(S.BetError):
             call(S.play_mines, {"action": "cashout"})
 
-    def test_pas_deux_fois_la_meme_case(self):
+    def test_not_the_same_tile_twice(self):
         call(S.play_mines, {"action": "start", "bet": 100, "mines": 3})
         call(S.play_mines, {"action": "reveal", "index": 10})
         with self.assertRaises(S.BetError):
             call(S.play_mines, {"action": "reveal", "index": 10})
 
-    def test_bornes(self):
+    def test_bounds(self):
         for bad in (0, 25, "3"):
             with self.assertRaises(S.BetError):
                 call(S.play_mines, {"action": "start", "bet": 100, "mines": bad})
@@ -333,12 +333,12 @@ class Mines(unittest.TestCase):
             with self.assertRaises(S.BetError):
                 call(S.play_mines, {"action": "reveal", "index": bad})
 
-    def test_encaisser_sans_case_rend_la_mise(self):
+    def test_cash_out_without_tile_returns_bet(self):
         call(S.play_mines, {"action": "start", "bet": 100, "mines": 3})
         r = call(S.play_mines, {"action": "cashout"})
         self.assertEqual(r["balance"], 1000)
 
-    def test_toutes_les_cases_sures_encaisse_seul(self):
+    def test_all_safe_tiles_cash_out_alone(self):
         S.rng.sample = lambda population, k: list(range(24))
         call(S.play_mines, {"action": "start", "bet": 10, "mines": 24})
         r = call(S.play_mines, {"action": "reveal", "index": 24})
@@ -346,8 +346,8 @@ class Mines(unittest.TestCase):
         self.assertEqual(r["payout"], int(10 * S.mines_mult(1, 24)))
 
 
-class Historique(unittest.TestCase):
-    def test_derniers_numeros_roulette(self):
+class History(unittest.TestCase):
+    def test_last_roulette_numbers(self):
         fresh(balance=1000)
         for _ in range(15):
             call(S.play_roulette, {"bets": [{"type": "red", "amount": 1}]})
@@ -362,22 +362,22 @@ class Crash(unittest.TestCase):
         fresh(balance=1000)
         self.t = 1000.0
         S.now = lambda: self.t
-        S.rng.random = lambda: 0.5          # point de crash 0,97 / 0,5 = ×1,94
+        S.rng.random = lambda: 0.5          # crash point 0.97 / 0.5 = ×1.94
 
     def tearDown(self):
         del S.rng.random
         S.now = __import__("time").time
 
-    def test_point_de_crash(self):
+    def test_crash_point(self):
         self.assertEqual(S.crash_point(0.5), 1.94)
         self.assertEqual(S.crash_point(0.0), 1.0)
         self.assertEqual(S.crash_point(0.99), 97.0)
 
-    def test_multiplicateur_croit(self):
+    def test_multiplier_grows(self):
         self.assertEqual(S.crash_mult(0), 1.0)
         self.assertGreater(S.crash_mult(5), S.crash_mult(2))
 
-    def test_encaisser_avant_le_crash(self):
+    def test_cash_out_before_crash(self):
         r = call(S.play_crash, {"action": "start", "bet": 100})
         self.assertNotIn("crash", r)
         self.assertEqual(r["balance"], 900)
@@ -388,14 +388,14 @@ class Crash(unittest.TestCase):
         self.assertEqual(r["payout"], int(100 * m))
         self.assertEqual(r["crash"], 1.94)
 
-    def test_trop_tard(self):
+    def test_too_late(self):
         call(S.play_crash, {"action": "start", "bet": 100})
         self.t += 30
         r = call(S.play_crash, {"action": "cashout"})
         self.assertEqual(r["payout"], 0)
         self.assertEqual(r["balance"], 900)
 
-    def test_etat_annonce_le_crash(self):
+    def test_state_announces_crash(self):
         call(S.play_crash, {"action": "start", "bet": 100})
         self.t += 1
         self.assertFalse(call(S.play_crash, {"action": "state"})["done"])
@@ -404,20 +404,20 @@ class Crash(unittest.TestCase):
         self.assertTrue(r["done"])
         self.assertEqual(r["crash"], 1.94)
 
-    def test_encaissement_automatique(self):
+    def test_auto_cash_out(self):
         call(S.play_crash, {"action": "start", "bet": 100, "auto": 1.5})
         self.t += 30
         r = call(S.play_crash, {"action": "state"})
         self.assertEqual(r["payout"], 150)
         self.assertEqual(r["balance"], 1050)
 
-    def test_auto_trop_haut_perd(self):
+    def test_auto_too_high_loses(self):
         call(S.play_crash, {"action": "start", "bet": 100, "auto": 3})
         self.t += 30
         r = call(S.play_crash, {"action": "state"})
         self.assertEqual(r["payout"], 0)
 
-    def test_refus(self):
+    def test_refusals(self):
         with self.assertRaises(S.BetError):
             call(S.play_crash, {"action": "start", "bet": 100, "auto": 1.0})
         call(S.play_crash, {"action": "start", "bet": 100})
@@ -425,7 +425,7 @@ class Crash(unittest.TestCase):
             call(S.play_crash, {"action": "start", "bet": 100})
 
 
-class AssuranceBlackjack(unittest.TestCase):
+class BlackjackInsurance(unittest.TestCase):
     def setUp(self):
         fresh(balance=1000)
         self._shoe = S.new_shoe
@@ -433,21 +433,21 @@ class AssuranceBlackjack(unittest.TestCase):
     def tearDown(self):
         S.new_shoe = self._shoe
 
-    def test_as_visible_propose_l_assurance(self):
+    def test_ace_showing_offers_insurance(self):
         rig("10", "7", "A", "K")
         r = call(S.play_blackjack, {"action": "deal", "bet": 100})
         self.assertTrue(r["can_insure"])
         self.assertFalse(r["done"])
         self.assertEqual(r["dealer"][1][0], "?")
 
-    def test_assurance_gagnante(self):
+    def test_winning_insurance(self):
         rig("10", "7", "A", "K")
         call(S.play_blackjack, {"action": "deal", "bet": 100})
         r = call(S.play_blackjack, {"action": "insure"})
         self.assertTrue(r["done"])
         self.assertEqual(r["balance"], 1000)
 
-    def test_assurance_perdue_la_main_continue(self):
+    def test_lost_insurance_hand_goes_on(self):
         rig("10", "7", "A", "6", "4")
         call(S.play_blackjack, {"action": "deal", "bet": 100})
         r = call(S.play_blackjack, {"action": "insure"})
@@ -455,36 +455,36 @@ class AssuranceBlackjack(unittest.TestCase):
         self.assertFalse(r["can_insure"])
         self.assertEqual(r["balance"], 850)
 
-    def test_refuser_puis_blackjack_du_croupier(self):
+    def test_decline_then_dealer_blackjack(self):
         rig("10", "7", "A", "K")
         call(S.play_blackjack, {"action": "deal", "bet": 100})
         r = call(S.play_blackjack, {"action": "decline"})
         self.assertTrue(r["done"])
         self.assertEqual(r["balance"], 900)
 
-    def test_jouer_refuse_implicitement(self):
+    def test_play_refuses_implicitly(self):
         rig("10", "7", "A", "6", "4")
         call(S.play_blackjack, {"action": "deal", "bet": 100})
         r = call(S.play_blackjack, {"action": "hit"})
         self.assertEqual(r["player_total"], 21)
         self.assertEqual(state()["balance"] + 0, r["balance"])
 
-    def test_pas_d_assurance_sans_as(self):
+    def test_no_insurance_without_ace(self):
         rig("10", "7", "9", "K")
         call(S.play_blackjack, {"action": "deal", "bet": 100})
         with self.assertRaises(S.BetError):
             call(S.play_blackjack, {"action": "insure"})
 
 
-class Robustesse(unittest.TestCase):
+class Robustness(unittest.TestCase):
     def setUp(self):
         fresh(balance=1000)
 
-    def test_mise_booleenne_refusee(self):
+    def test_boolean_bet_refused(self):
         with self.assertRaises(S.BetError):
             call(S.play_slots, {"bet": True})
 
-    def test_requete_http_non_objet(self):
+    def test_http_request_not_object(self):
         import json as _json
         import threading
         import urllib.error
@@ -504,7 +504,7 @@ class Robustesse(unittest.TestCase):
 
 
 def hand(spec):
-    """« AS KS QS JS 10S » -> cartes du serveur."""
+    """"AS KS QS JS 10S" -> server cards."""
     return [(c[:-1], c[-1]) for c in spec.split()]
 
 
@@ -531,7 +531,7 @@ class Poker(unittest.TestCase):
         cards = hand(spec)
         S.poker_deck = lambda: [("2", "C")] * 20 + list(reversed(cards))
 
-    def test_garder_et_tirer(self):
+    def test_hold_and_draw(self):
         self.rigged("JC JD 4H 8S 2C 7D 7H 7S")
         r = call(S.play_poker, {"action": "deal", "bet": 10})
         self.assertEqual(r["balance"], 990)
@@ -542,17 +542,17 @@ class Poker(unittest.TestCase):
         self.assertEqual(r["payout"], 90)
         self.assertEqual(r["balance"], 1080)
 
-    def test_rien_ne_paie_rien(self):
+    def test_nothing_pays_nothing(self):
         self.rigged("2C 5D 9H JS KC 3D 6H 8S 4C 10D")
         call(S.play_poker, {"action": "deal", "bet": 10})
         r = call(S.play_poker, {"action": "draw", "hold": []})
         self.assertEqual(r["payout"], 0)
 
-    def test_retour_theorique_de_la_table(self):
+    def test_table_theoretical_return(self):
         self.assertEqual(S.POKER_PAY["full"], 9)
         self.assertEqual(S.POKER_PAY["flush"], 6)
 
-    def test_refus(self):
+    def test_refusals(self):
         with self.assertRaises(S.BetError):
             call(S.play_poker, {"action": "draw", "hold": []})
         call(S.play_poker, {"action": "deal", "bet": 10})

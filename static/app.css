@@ -1,7 +1,7 @@
 @font-face{font-family:"DM Sans";src:url(fonts/DMSans-latin.woff2) format("woff2");font-weight:400 700;font-display:swap}
 @font-face{font-family:"DM Serif Display";src:url(fonts/DMSerifDisplay-latin.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Anton";src:url(fonts/Anton-latin.woff2) format("woff2");font-weight:400;font-display:swap}
-/* Thunder est facultative (usage personnel seulement) : sans elle, Anton prend le relais */
+/* Thunder is optional (personal use only): without it, Anton takes over */
 @font-face{font-family:"Thunder";src:url(fonts/Thunder-ExtraBoldLC.otf) format("opentype");font-weight:800;font-display:swap}
 :root{--bg:#e7d8ce;--fg:#111;--card:#fff;--muted:#555;--line:rgba(17,17,17,.1);--accent:#b8161d;--accent-deco:#e63030;--ui:#6b6b6b;--hl:#b8161d;--back:#5c1a1b repeating-linear-gradient(45deg,transparent 0 7px,rgba(255,255,255,.07) 7px 14px);--glyph:"";--glyph-c:#f2c46d;--bordeaux:#5c1a1b;--paper:#f4f3f2;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box}
@@ -133,7 +133,7 @@ h1 span{animation:rise .7s var(--ease) both}
 .confetti.red{color:var(--accent-deco)}
 @media (prefers-reduced-motion:reduce){.reel.spinning .strip{filter:none}}
 
-/* une seule page, sans défilement */
+/* a single page, no scrolling */
 html,body{height:100%;overflow:hidden}
 body{padding:0;display:flex;flex-direction:column;--sym:min(200px,22vh);--card-h:min(142px,12vh)}
 .hero{flex:none;width:100%;padding-top:min(40px,3vh)}
@@ -162,7 +162,7 @@ main{flex:1;min-height:0;width:100%;max-width:1180px;padding:min(32px,3vh) 24px 
 #blackjack .result{margin:min(12px,1.2vh) 0}
 .hero{border-bottom:0}
 
-/* dos de cartes */
+/* card backs */
 body[data-back=noir],[data-back-preview=noir]{--back:#151515 linear-gradient(#151515,#151515) padding-box;--glyph:"♠";--glyph-c:#c9953c}
 body[data-back=rayures],[data-back-preview=rayures]{--back:repeating-linear-gradient(45deg,#b8161d 0 6px,#fbfaf7 6px 12px);--glyph:""}
 body[data-back=etoile],[data-back-preview=etoile]{--back:#5c1a1b;--glyph:"✻";--glyph-c:#f2c46d}
@@ -170,7 +170,7 @@ body[data-back=or],[data-back-preview=or]{--back:linear-gradient(135deg,#f6d98a,
 [data-back-preview=bordeaux]{--back:#5c1a1b repeating-linear-gradient(45deg,transparent 0 7px,rgba(255,255,255,.07) 7px 14px);--glyph:""}
 body[data-back=noir] .card.back{box-shadow:inset 0 0 0 4px #151515,inset 0 0 0 5px #c9953c}
 
-/* rang + boosts sous le solde */
+/* rank + boosts under the balance */
 .rank{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.16em}
 .bar{position:relative;width:120px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--hl);transition:width .8s var(--ease)}
@@ -227,7 +227,7 @@ body{--sym:min(180px,18vh)}
 .ranks li.current .muted{color:inherit;opacity:.75}
 .ranks li.past{opacity:.8}
 
-/* ouverture de coffre */
+/* chest opening */
 .opening{position:fixed;inset:0;z-index:65;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(6px);animation:fade .3s var(--ease)}
 .window{position:relative;width:min(1000px,90vw);height:150px;overflow:hidden;border-top:1px solid var(--ui);border-bottom:1px solid var(--ui);-webkit-mask:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
 .tape{display:flex;gap:8px;padding:15px 0;will-change:transform}
@@ -245,7 +245,7 @@ body{--sym:min(180px,18vh)}
 .big-win.text{font-size:clamp(70px,11vw,180px);text-transform:uppercase}
 .big-win.jackpot{color:#c9953c;font-size:clamp(110px,18vw,300px)}
 
-/* un seul langage visuel : cartes blanches, DM Serif pour les titres, Thunder réservé au titre, au solde et aux gros moments */
+/* one visual language: white cards, DM Serif for headings, Thunder kept for the title, the balance and big moments */
 .glyph{font:400 min(54px,6vh)/1 "DM Serif Display",serif;color:var(--fg);background:var(--bg)}
 .chest-noir{background:var(--card);color:var(--fg)}
 .chest-noir .primary{background:var(--fg);color:var(--paper)}
@@ -265,7 +265,7 @@ body{--sym:min(180px,18vh)}
 .missions li{grid-template-columns:1fr 90px 120px}
 .items{grid-template-columns:repeat(4,1fr)}
 
-/* ===== règles de lisibilité : 4 tailles (13 / 16 / 24 / affiche), casse normale, cibles de 44px ===== */
+/* ===== readability rules: 4 sizes (13 / 16 / 24 / poster), sentence case, 44px targets ===== */
 .label,.note,.hand-label,.sub,.mini,.ghost,.primary,.chip,.toast,.cell.out,.tile small,.odds li{text-transform:none;letter-spacing:0}
 .label,.hand-label,.note{font-size:13px;font-weight:500}
 .mini,.ghost,.primary,.chip,.sub{font-size:16px;font-weight:500;min-height:44px}
@@ -293,7 +293,7 @@ h1 span{animation:fade .5s var(--ease) both}
 .reveal{font-size:min(64px,8vh)}
 #maison.game.active{justify-content:flex-start;padding-top:min(48px,5vh)}
 
-/* thèmes : seules les couleurs changent, contrastes vérifiés AA */
+/* themes: only colors change, AA contrast checked */
 html{background-color:var(--bg)}
 body{transition:background-color .4s,color .4s}
 body[data-theme=nuit]{--bg:#141213;--fg:#f1ebe6;--muted:#a69d97;--ui:#80776f;--line:rgba(255,255,255,.12);--paper:#141213;--card:#1f1c1d;--hl:#ff6b5e}
@@ -311,7 +311,7 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
 .items:has(.item:nth-child(5)){grid-template-columns:repeat(5,1fr)}
 .item.equipped button:disabled{opacity:1;border-color:var(--hl);color:var(--hl)}
 
-/* téléphone */
+/* phone */
 .tab{white-space:nowrap}
 @media (max-width:600px){
   .hero{flex-direction:row;align-items:flex-end;padding:20px 16px 4px}
@@ -343,7 +343,7 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
   .result{margin:10px 0}
 }
 
-/* fenêtres moyennes et téléphone : la roulette passe en colonne */
+/* medium windows and phone: roulette switches to a column */
 .game.active{justify-content:safe center}
 @media (max-width:900px){
   .hero{flex-direction:row;align-items:flex-end}
@@ -374,7 +374,7 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
 .tab.sound[aria-pressed=false]{text-decoration:line-through}
 @media (max-width:600px){.tab.sound{padding-left:10px}}
 
-/* mains séparées */
+/* split hands */
 .hand.split{gap:28px}
 .hgroup{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;border:1px solid transparent;border-radius:6px;transition:border-color .3s}
 .hgroup.active{border-color:var(--hl)}
@@ -455,7 +455,7 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
 .rank-progress{grid-column:1/-1;display:flex;align-items:center;gap:14px;font-size:13px}
 .rank-progress .bar{flex:1;width:auto;height:4px}
 
-/* Vidéo poker */
+/* Video poker */
 .poker-layout{display:flex;align-items:center;gap:48px}
 .paytable{list-style:none;margin:0;padding:0;min-width:230px;display:flex;flex-direction:column;gap:2px;font-size:13px}
 .paytable li{display:flex;justify-content:space-between;gap:16px;padding:5px 10px;border-radius:4px;color:var(--muted);transition:background .3s,color .3s}
@@ -484,7 +484,7 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
   .paytable{grid-template-columns:repeat(2,1fr)}
 }
 
-/* Porte d'entrée (en ligne) */
+/* Entrance gate (online) */
 body.gated>:not(.gate):not(script){display:none!important}
 .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .gate-box{width:min(420px,100%);display:flex;flex-direction:column;gap:16px}

@@ -1,4 +1,4 @@
-"""Prompt & Gambling : serveur local (stdlib uniquement). Tirages côté serveur, jamais côté navigateur."""
+"""Prompt & Gambling: local server (stdlib only). Draws on the server, never in the browser."""
 import json
 import signal
 import os
@@ -16,7 +16,7 @@ from wallet import (wallet, add_history, add_event, rank_of, ensure_missions,  #
 
 HOST = os.environ.get("CASINO_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CASINO_PORT", "7777"))
-# port vu par le navigateur, différent de PORT quand un conteneur le republie ailleurs
+# port seen by the browser, different from PORT when a container republishes it elsewhere
 PUBLIC_PORT = int(os.environ.get("CASINO_PUBLIC_PORT", PORT))
 rng = secrets.SystemRandom()
 
@@ -30,7 +30,7 @@ def stake(w, amount):
         raise BetError("Not enough tokens")
     w["balance"] -= amount
 
-# ---------- Machine à sous (RTP calculé ≈ 95,7 %) ----------
+# ---------- Slots (computed RTP ≈ 95.7%) ----------
 SYMBOLS = {"cherry": 30, "lemon": 25, "bell": 18, "star": 12, "diamond": 8, "seven": 5, "spark": 2}
 TRIPLE = {"cherry": 5, "lemon": 8, "bell": 15, "star": 30, "diamond": 60, "seven": 150, "spark": 777}
 
@@ -59,7 +59,7 @@ def play_slots(w, body):
     else:
         bet = body.get("bet")
         stake(w, bet)
-        # 2 % de chaque mise payante nourrit le jackpot progressif
+        # 2% of every paid bet feeds the progressive jackpot
         w["jackpot"] += max(1, bet * 2 // 100)
     names, weights = list(SYMBOLS), list(SYMBOLS.values())
     reels = rng.choices(names, weights=weights, k=3)
@@ -88,7 +88,7 @@ def play_slots(w, body):
     return {"reels": reels, "multiplier": mult, "label": label, "payout": payout, "free": free,
             "jackpot_won": jackpot, "lucky": lucky, "near_miss": near}
 
-# ---------- Roulette européenne ----------
+# ---------- European roulette ----------
 REDS = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
 
 def roulette_win(kind, value, n):
@@ -142,7 +142,7 @@ def play_roulette(w, body):
         mission_event(w, "roulette_straight")
     return {"number": n, "color": color, "payout": payout, "total": total, "refund": refund}
 
-# ---------- Blackjack (6 jeux, croupier reste sur 17, BJ payé 3:2) ----------
+# ---------- Blackjack (6 decks, dealer stands on 17, BJ pays 3:2) ----------
 def new_shoe():
     shoe = [(r, s) for _ in range(6) for s in "SHDC" for r in
             ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]]
@@ -166,7 +166,7 @@ def card_value(rank):
     return 10 if rank in ("10", "J", "Q", "K") else 11 if rank == "A" else int(rank)
 
 def bj_upgrade(h):
-    # mains enregistrées avant la séparation des paires
+    # hands saved before splitting pairs
     if h and "player" in h:
         h["hands"] = [{"cards": h.pop("player"), "bet": h.pop("bet"), "doubled": h.pop("doubled", False), "done": False}]
         h["active"] = 0
@@ -228,7 +228,7 @@ def bj_finish(w, h, forced=None):
     return view
 
 def bj_next(w, h):
-    """Passe à la main suivante ; quand toutes sont jouées, le croupier joue."""
+    """Moves to the next hand; once all are played, the dealer plays."""
     while h["active"] < len(h["hands"]) and h["hands"][h["active"]]["done"]:
         h["active"] += 1
     if h["active"] >= len(h["hands"]):
@@ -252,7 +252,7 @@ def play_blackjack(w, body):
         w["bj_hand"] = h
         pbj, dbj = total(player) == 21, total(h["dealer"]) == 21
         if h["dealer"][0][0] == "A" and not pbj:
-            # As visible : le croupier propose l'assurance avant de regarder sa carte cachée
+            # Ace showing: the dealer offers insurance before checking the hole card
             h["offer"] = True
             return bj_view(h)
         if pbj or dbj:
@@ -268,7 +268,7 @@ def play_blackjack(w, body):
             h["insured"] = h["hands"][0]["bet"] // 2
             stake(w, h["insured"])
         if total(h["dealer"]) == 21:
-            # l'assurance paie 2 pour 1 : mise d'assurance rendue plus deux fois sa valeur
+            # insurance pays 2 to 1: insurance bet returned plus twice its value
             w["balance"] += h.get("insured", 0) * 3
             return bj_finish(w, h, "lose")
         if action in ("insure", "decline"):
@@ -302,7 +302,7 @@ def play_blackjack(w, body):
         return bj_next(w, h)
     raise BetError("Unknown action")
 
-# ---------- Mines (grille 5×5, avantage de la Maison 3 %) ----------
+# ---------- Mines (5×5 grid, 3% house edge) ----------
 MINES_CELLS = 25
 MINES_EDGE = 0.97
 
@@ -361,7 +361,7 @@ def play_mines(w, body):
         return mines_end(w, g, int(g["bet"] * mines_mult(len(g["revealed"]), len(g["mines"]))))
     raise BetError("Unknown action")
 
-# ---------- Crash (le multiplicateur grimpe jusqu'à un point tiré d'avance, avantage 3 %) ----------
+# ---------- Crash (the multiplier climbs to a point drawn in advance, 3% edge) ----------
 CRASH_SPEED = 0.12      # ×2 vers 5,8 s, ×10 vers 19 s
 
 def now():
@@ -420,7 +420,7 @@ def play_crash(w, body):
         return crash_end(w, g, int(g["bet"] * m), m)
     raise BetError("Unknown action")
 
-# ---------- Vidéo poker, Jacks or Better 9/6 (retour environ 99,5 %) ----------
+# ---------- Video poker, Jacks or Better 9/6 (return about 99.5%) ----------
 POKER_PAY = {"royal": 800, "straight_flush": 50, "four": 25, "full": 9, "flush": 6,
              "straight": 4, "three": 3, "two_pair": 2, "jacks": 1}
 POKER_NAMES = {"royal": "Royal flush", "straight_flush": "Straight flush", "four": "Four of a kind",
@@ -505,13 +505,13 @@ CATALOG = [
     {"id": "lucky", "cat": "boost", "name": "Lucky charm", "desc": "Your next real slots win is doubled.", "price": 900, "rank": 0},
     {"id": "insurance", "cat": "boost", "name": "Insurance", "desc": "Your next lost roulette spin gives back half the bet.", "price": 700, "rank": 0},
     {"id": "claude2", "cat": "boost", "name": "Claude ×2", "desc": "Your Claude Code earnings double for one hour.", "price": 1500, "rank": 1},
-    # thèmes : ne changent que les couleurs
+    # themes: they only change colors
     {"id": "theme:papier", "cat": "theme", "name": "Paper", "desc": "The House beige.", "price": 0, "rank": 0},
     {"id": "theme:nuit", "cat": "theme", "name": "Night", "desc": "The lights go down.", "price": 3000, "rank": 0},
     {"id": "theme:tapis", "cat": "theme", "name": "Felt", "desc": "The green of the private tables.", "price": 8000, "rank": 1},
     {"id": "theme:bordeaux", "cat": "theme", "name": "Lounge", "desc": "The insiders' burgundy lounge.", "price": 20000, "rank": 2},
     {"id": "theme:or", "cat": "theme", "name": "Gold", "desc": "Only in chests.", "price": None, "rank": 0},
-    # dos de cartes
+    # card backs
     {"id": "back:bordeaux", "cat": "back", "name": "Burgundy", "desc": "The house back.", "price": 0, "rank": 0},
     {"id": "back:noir", "cat": "back", "name": "Black", "desc": "Sober, almost threatening.", "price": 1500, "rank": 0},
     {"id": "back:rayures", "cat": "back", "name": "Stripes", "desc": "Red dealer stripes.", "price": 2500, "rank": 0},
@@ -617,7 +617,7 @@ def shop_chest(w, body):
     label = reward_label(rkind, value, item)
     add_history(w, "coffre", paid, value if rkind == "tokens" else 0, label)
     mission_event(w, "chest_open")
-    # bande de défilement : lots possibles du coffre, pour l'animation
+    # scrolling strip: possible chest prizes, for the animation
     pool = [{"label": reward_label(k, v), "rarity": r}
             for _, k, v, r in table]
     weights = [t[0] for t in table]
@@ -713,7 +713,7 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        # refuse les requêtes d'autres sites (pages web qui viseraient 127.0.0.1)
+        # refuses requests from other sites (web pages targeting 127.0.0.1)
         origin = self.headers.get("Origin")
         if origin and origin not in (f"http://127.0.0.1:{PUBLIC_PORT}", f"http://localhost:{PUBLIC_PORT}"):
             return self.send_json({"error": "Origin refused"}, 403)
@@ -738,6 +738,6 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"Prompt & Gambling on http://{HOST}:{PORT}", flush=True)
-    # en PID 1 dans un conteneur, SIGTERM est ignoré sans gestionnaire explicite
+    # as PID 1 in a container, SIGTERM is ignored without an explicit handler
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

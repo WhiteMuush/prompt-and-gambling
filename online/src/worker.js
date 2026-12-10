@@ -1,4 +1,4 @@
-// Point d'entrée : authentification, contrôles de sécurité, puis aiguillage vers les Durable Objects.
+// Entry point: authentication, security checks, then routing to the Durable Objects.
 import hookScript from "../hook/casino_hook.py";
 import opencodePlugin from "../hook/opencode-casino.js";
 export { Registry } from "./registry.js";
@@ -9,7 +9,7 @@ import { SESSION_TTL } from "./registry.js";
 const COOKIE = "__Host-casino";
 const MAX_BODY = 16 * 1024;
 const PSEUDO = /^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,19}$/u;
-// Claude Code envoie Stop et PostToolUse, OpenCode envoie reply et tool
+// Claude Code sends Stop and PostToolUse, OpenCode sends reply and tool
 const EVENTS = { Stop: "Stop", PostToolUse: "PostToolUse", reply: "Stop", tool: "PostToolUse" };
 
 const SECURITY_HEADERS = {
@@ -48,7 +48,7 @@ async function sha256(text) {
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-// comparaison à temps constant, sur les empreintes pour avoir des longueurs égales
+// constant-time comparison, on hashes so lengths are equal
 async function sameSecret(a, b) {
   const [x, y] = await Promise.all([sha256(a), sha256(b)]);
   return crypto.subtle.timingSafeEqual(new TextEncoder().encode(x), new TextEncoder().encode(y));
@@ -77,8 +77,8 @@ async function readJson(request) {
   return body;
 }
 
-// PBKDF2-SHA256, sel de 16 octets. 30 000 tours (~6 ms) : le plan gratuit accorde 10 ms de calcul par requête.
-// Deviner en ligne reste impossible grâce au blocage après 5 erreurs.
+// PBKDF2-SHA256, 16-byte salt. 30,000 rounds (~6 ms): the free plan allows 10 ms of CPU per request.
+// Online guessing stays out of reach thanks to the lock after 5 failures.
 const ITER = 30000;
 const b64 = u => btoa(String.fromCharCode(...u));
 async function derive(password, salt, iterations = ITER) {
@@ -99,7 +99,7 @@ async function checkPassword(password, stored) {
 }
 const PASSWORD_RULE = "Password must be at least 8 characters";
 const validPassword = p => typeof p === "string" && p.length >= 8 && p.length <= 200;
-// calcul fait même pour un pseudo inconnu : la durée ne révèle pas quels pseudos existent
+// computed even for an unknown nickname: timing does not reveal which nicknames exist
 const DUMMY = "pbkdf2$30000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
 
 const registry = env => env.REGISTRY.getByName("registry");
@@ -115,7 +115,7 @@ async function currentPlayer(request, env) {
 async function invite(env, url, label, admin = false) {
   const code = token();
   const { expires } = await registry(env).createInvite(await sha256(code), String(label || "").slice(0, 60), admin);
-  // le code voyage dans le fragment (#) : il n'apparaît dans aucun journal de serveur
+  // the code travels in the fragment (#): it never shows up in any server log
   return { url: `${url.origin}/#join=${code}`, expires };
 }
 
@@ -152,8 +152,8 @@ async function handleApi(request, env, url) {
   const path = url.pathname.slice(5);
   const post = request.method === "POST";
 
-  // un site tiers ne peut pas déclencher d'action : l'origine doit être la nôtre
-  // earn et setup viennent d'un script sur la machine du joueur, authentifié par jeton ou par code
+  // a third-party site cannot trigger an action: the origin must be ours
+  // earn and setup come from a script on the player's machine, authenticated by token or code
   if (post && path !== "earn" && path !== "setup" && request.headers.get("Origin") !== url.origin) return fail(403, "Origin refused");
 
   if (path === "setup" && post) {

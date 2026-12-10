@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Installe le casino dans un conteneur Podman lancé au démarrage de la session (Quadlet),
-# puis branche les hooks et la barre d'état de Claude Code.
-#   ./install.sh               installer ou mettre à jour
-#   ./install.sh --uninstall   tout retirer (le portefeuille est gardé)
+# Installs the casino in a Podman container started with the session (Quadlet),
+# then plugs in the Claude Code hooks and status line.
+#   ./install.sh               install or update
+#   ./install.sh --uninstall   remove everything (the wallet is kept)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,8 +40,8 @@ Image=$IMAGE
 ContainerName=prompt-and-gambling
 PublishPort=127.0.0.1:$PORT:7777
 Environment=CASINO_PUBLIC_PORT=$PORT
-# l'utilisateur de la session devient l'utilisateur casino du conteneur : le portefeuille
-# reste à lui sur l'hôte, et les hooks Claude Code peuvent l'écrire
+# the session user becomes the container's casino user: the wallet
+# stays theirs on the host, and the Claude Code hooks can write it
 UserNS=keep-id:uid=10001,gid=10001
 Volume=$DATA_DIR:/data:Z
 ReadOnly=true
@@ -59,7 +59,7 @@ UNIT
     systemctl --user restart prompt-and-gambling.service
 }
 
-# Ajoute ou retire les hooks Stop/PostToolUse et la barre d'état, sans toucher au reste.
+# Adds or removes the Stop/PostToolUse hooks and the status line, without touching the rest.
 edit_settings() {
     local mode="$1"
     mkdir -p "$(dirname "$SETTINGS")"

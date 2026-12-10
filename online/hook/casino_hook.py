@@ -29,7 +29,7 @@ OPENCODE = HOME / ".config" / "opencode"
 OPENCODE_PLUGIN = OPENCODE / "plugins" / "prompt-and-gambling.js"
 SCRIPT = CONFIG.parent / "hook.py"
 MARK = "prompt-and-gambling/hook.py"
-# Cloudflare bloque l'agent par défaut « Python-urllib » (erreur 1010) : on se présente sous notre nom
+# Cloudflare blocks the default "Python-urllib" agent (error 1010): we introduce ourselves by name
 UA = {"User-Agent": "prompt-and-gambling-hook/1"}
 
 
@@ -63,7 +63,7 @@ def remember(result):
 
 
 def hook():
-    """Appelé par Claude Code. Rend la main tout de suite : l'envoi part en arrière-plan."""
+    """Called by Claude Code. Returns at once: sending happens in the background."""
     try:
         event = json.load(sys.stdin).get("hook_event_name", "")
     except Exception:
@@ -84,8 +84,8 @@ def send(event):
 def status():
     try:
         c = json.loads(CACHE.read_text())
-        solde = f"{c['balance']:,}"
-        print(f"🎰 \033[1m{solde}\033[0m \033[2m{c['rank']}\033[0m")
+        balance = f"{c['balance']:,}"
+        print(f"🎰 \033[1m{balance}\033[0m \033[2m{c['rank']}\033[0m")
     except Exception:
         print("🎰")
 
@@ -118,7 +118,7 @@ def setup(code):
     except Exception as e:
         sys.exit(f"Setup refused: {e}")
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    # le script se copie à demeure : c'est cette copie que Claude Code appellera
+    # the script copies itself in place: this copy is what Claude Code will call
     SCRIPT.write_bytes(fetch(f"{URL}/hook.py"))
     fd = os.open(CONFIG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:

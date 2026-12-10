@@ -1,10 +1,10 @@
-// Hasard cryptographique : aucun tirage ne passe par Math.random.
+// Cryptographic randomness: no draw ever goes through Math.random.
 
 function u32() {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
-// entier uniforme dans [0, n), par rejet pour éviter le biais du modulo
+// uniform integer in [0, n), by rejection to avoid modulo bias
 function int(n) {
   if (!Number.isInteger(n) || n <= 0 || n > 2 ** 32) throw new RangeError("invalid bound");
   const limit = 2 ** 32 - (2 ** 32 % n);
@@ -13,7 +13,7 @@ function int(n) {
   return x % n;
 }
 
-// réel uniforme dans [0, 1) sur 53 bits
+// uniform real in [0, 1) on 53 bits
 function random() {
   const [a, b] = crypto.getRandomValues(new Uint32Array(2));
   return ((a >>> 5) * 67108864 + (b >>> 6)) / 9007199254740992;

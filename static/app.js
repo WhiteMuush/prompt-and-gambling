@@ -48,7 +48,7 @@ soundBtn.onclick = () => { sfx.toggle(); paintSound(); };
 
 async function api(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-  // session expirée ou révoquée : la porte d'entrée reprend la main
+  // session expired or revoked: the entrance gate takes over
   if (res.status === 401 && ONLINE) { location.reload(); throw new Error("Sign-in required"); }
   const data = await res.json().catch(() => ({ error: "Server unreachable" }));
   if (!res.ok) throw new Error(data.error || "Erreur");
@@ -96,10 +96,10 @@ async function poll() {
     lastEvent = w.last_event;
     if (!busy && w.balance !== balance) setBalance(w.balance);
     applyWallet(w);
-  } catch { /* serveur absent : on réessaie */ }
+  } catch { /* server away: retry */ }
 }
 
-/* ---------- Effets de gain ---------- */
+/* ---------- Win effects ---------- */
 function celebrate(amount, level, text) {
   if (REDUCE || level < 0) return;
   const fx = $("#fx");
@@ -202,7 +202,7 @@ function result(el, text, win) {
   if (text && !REDUCE) el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 400, easing: "cubic-bezier(.22,1,.36,1)" });
 }
 
-/* ---------- Machine à sous ---------- */
+/* ---------- Slots ---------- */
 const SYM = { cherry: "♥", lemon: "♣", bell: "♠", star: "★", diamond: "♦", seven: "7", spark: "✻" };
 const SYM_CLASS = { cherry: "red", diamond: "red", spark: "red", seven: "bx" };
 const symHTML = k => `<div class="sym ${SYM_CLASS[k] || ""}">${SYM[k]}</div>`;
@@ -229,7 +229,7 @@ const spinOnce = async () => {
     const current = (shownSyms[1] || shownSyms[0]).outerHTML.replace(" hit", "");
     const strip = document.createElement("div");
     strip.className = "strip";
-    // la bande descend : le résultat est en haut, le symbole affiché en bas
+    // the strip moves down: the result is on top, the shown symbol at the bottom
     strip.innerHTML = symHTML(rand()) + symHTML(r.reels[i]) + Array.from({ length: n }, () => symHTML(rand())).join("") + current;
     reel.replaceChildren(strip);
     const H = strip.firstElementChild.offsetHeight;
@@ -268,7 +268,7 @@ const spinOnce = async () => {
 };
 $("#spin").onclick = () => spinOnce();
 
-// tours automatiques : s'arrêtent au clic, au changement de jeu, sur un gros gain ou sans solde
+// auto spins: stop on click, on game change, on a big win or when out of tokens
 let autoOn = false;
 const autoBtn = $("#auto");
 function setAuto(on) {
@@ -341,7 +341,7 @@ function spinWheel(number) {
       const rot = rot0 + (rot1 - rot0) * easeOut(t, 3);
       const k = Math.min(1, t / .78);
       const rel = rel0 + (rel1 - rel0) * easeOut(k, 2.6);
-      // la bille roule sur la piste, puis tombe et rebondit dans sa case
+      // the ball rolls on the track, then drops and bounces into its pocket
       let r = 140;
       if (t > .55) {
         const d = Math.min(1, (t - .55) / .25);
@@ -490,7 +490,7 @@ const OUTCOME = { blackjack: "Blackjack", win: "Won", push: "Push, bet returned"
 
 async function bjShow(s, initial) {
   if (initial) {
-    // premier tirage dans l'ordre du casino : joueur, croupier, joueur, croupier
+    // first deal in casino order: player, dealer, player, dealer
     for (let i = 0; i < 2; i++) {
       await renderHand("#player-hand", s.player.slice(0, i + 1), "player");
       await renderHand("#dealer-hand", s.dealer.slice(0, i + 1).map((c, j) => j === 1 && !s.done ? ["?", "?"] : c), "dealer");
@@ -551,7 +551,7 @@ $("#bj-split").onclick = () => bj("split");
 $("#bj-insure").onclick = () => bj("insure");
 $("#bj-decline").onclick = () => bj("decline");
 
-// mains séparées : chaque main a ses cartes, son total et son issue
+// split hands: each hand has its cards, total and outcome
 let splitDealt = [];
 const HAND_OUTCOME = { win: "won", push: "push", lose: "lost", bust: "bust", blackjack: "blackjack" };
 async function renderSplit(s) {
@@ -578,7 +578,7 @@ async function renderSplit(s) {
 api("/api/shop").then(x => { SHOP = x; }).finally(() => poll().then(() => bj("state")));
 setInterval(poll, 2000);
 
-// l'adresse garde le jeu ouvert (#roulette, #maison…) : rechargement et liens directs
+// the address keeps the open game (#roulette, #maison…): reloads and direct links
 function openFromHash() {
   const t = $(`.tab[data-game="${location.hash.slice(1)}"]`);
   if (t && !t.classList.contains("active")) t.click();
@@ -1067,12 +1067,12 @@ function live(delay = 1000) {
   let ping;
   ws.onopen = () => { delay = 1000; ping = setInterval(() => ws.send("ping"), 30000); };
   ws.onmessage = e => { if (e.data !== "pong") renderBoard(JSON.parse(e.data)); };
-  // reconnexion avec attente croissante, plafonnée à 30 s
+  // reconnect with growing delay, capped at 30 s
   ws.onclose = () => { clearInterval(ping); setTimeout(() => live(Math.min(delay * 2, 30000)), delay); };
 }
 if (ONLINE) live();
 
-/* ---------- Ouverture de coffre ---------- */
+/* ---------- Chest opening ---------- */
 let currentChest = null;
 async function openChest(kind) {
   currentChest = kind;
@@ -1147,7 +1147,7 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// après une invitation acceptée, on arrive directement sur le volet Compte pour brancher son IA
+// after accepting an invite, land straight on the Account pane to plug in the AI
 if (ONLINE && location.hash === "#compte") {
   pane = "compte";
   location.hash = "maison";

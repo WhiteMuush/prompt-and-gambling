@@ -1,5 +1,5 @@
-// Test de bout en bout contre « wrangler dev » : node test/e2e.mjs http://127.0.0.1:8788
-// Lit ADMIN_TOKEN dans .dev.vars. Ne touche jamais au casino déployé.
+// End-to-end test against "wrangler dev" : node test/e2e.mjs http://127.0.0.1:8788
+// Reads ADMIN_TOKEN from .dev.vars. Never touches the deployed casino.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
@@ -35,12 +35,12 @@ async function newPlayer(pseudo) {
 const a = `Alice${uniq()}`, b = `Bob${uniq()}`;
 let A, B, hookToken;
 
-await check("admin refusé sans le bon secret", async () => {
+await check("admin refused without the right secret", async () => {
   assert.equal((await req("/admin/players", { headers: { Authorization: "Bearer faux" } })).status, 401);
   assert.equal((await req("/admin/players")).status, 401);
 });
 
-await check("rejoindre avec une invitation, cookie protégé", async () => {
+await check("join with an invite, protected cookie", async () => {
   const inv = await admin("/admin/invites", { label: "test" });
   assert.match(inv.data.url, /#join=[A-Za-z0-9_-]{43}$/);
   const r = await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: a, password: PW } });
@@ -49,26 +49,26 @@ await check("rejoindre avec une invitation, cookie protégé", async () => {
   A = { cookie: r.setCookie.split(";")[0], url: inv.data.url };
 });
 
-await check("invitation à usage unique", async () => {
+await check("single-use invite", async () => {
   const r = await req("/api/join", { method: "POST", body: { code: code(A.url), pseudo: `X${uniq()}`, password: PW } });
   assert.equal(r.status, 400);
 });
 
-await check("pseudo déjà pris ou invalide", async () => {
+await check("nickname taken or invalid", async () => {
   const inv = await admin("/admin/invites", { label: "x" });
   assert.equal((await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: a.toUpperCase(), password: PW } })).status, 400);
   assert.equal((await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: "<script>", password: PW } })).status, 400);
-  // l'invitation reste utilisable après un refus
+  // the invite stays usable after a refusal
   assert.equal((await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: b, password: PW } })).status, 200);
 });
 
-await check("sans session : rien n'est accessible", async () => {
+await check("without a session: nothing is reachable", async () => {
   for (const p of ["/api/wallet", "/api/board", "/api/ledger", "/api/account"]) assert.equal((await req(p)).status, 401, p);
   assert.equal((await req("/api/play/slots", { method: "POST", body: { bet: 10 } })).status, 401);
-  assert.equal((await req("/api/wallet", { cookie: "__Host-casino=inventé" })).status, 401);
+  assert.equal((await req("/api/wallet", { cookie: "__Host-casino=made-up" })).status, 401);
 });
 
-await check("jouer met à jour le solde", async () => {
+await check("playing updates the balance", async () => {
   const w = await req("/api/wallet", { cookie: A.cookie });
   assert.equal(w.status, 200);
   const r = await req("/api/play/slots", { method: "POST", body: { bet: 10 }, cookie: A.cookie });
@@ -76,14 +76,14 @@ await check("jouer met à jour le solde", async () => {
   assert.equal(r.data.balance, w.data.balance - 10 + r.data.payout);
 });
 
-await check("autre origine refusée (protection CSRF)", async () => {
+await check("other origin refused (CSRF protection)", async () => {
   const r = await req("/api/play/slots", { method: "POST", body: { bet: 10 }, cookie: A.cookie, origin: "https://pirate.example" });
   assert.equal(r.status, 403);
   const r2 = await req("/api/play/slots", { method: "POST", body: { bet: 10 }, cookie: A.cookie, origin: null });
   assert.equal(r2.status, 403);
 });
 
-await check("corps invalides refusés", async () => {
+await check("invalid bodies refused", async () => {
   const raw = await fetch(BASE + "/api/play/slots", { method: "POST", headers: { Cookie: A.cookie, Origin: BASE, "Content-Type": "text/plain" }, body: "{}" });
   assert.equal(raw.status, 400);
   const big = await req("/api/play/roulette", { method: "POST", cookie: A.cookie, body: { bets: "x".repeat(20000) } });
@@ -92,12 +92,12 @@ await check("corps invalides refusés", async () => {
   assert.equal(arr.status, 400);
 });
 
-await check("mises en rafale : jamais de solde négatif ni de double dépense", async () => {
+await check("burst bets: never a negative balance nor a double spend", async () => {
   const before = (await req("/api/wallet", { cookie: (B ??= await newPlayer(`Bob2${uniq()}`)).cookie })).data.balance;
   const bet = Math.ceil(before / 4);
   const rs = await Promise.all(Array.from({ length: 12 }, () =>
     req("/api/play/mines", { method: "POST", body: { action: "start", bet, mines: 3 }, cookie: B.cookie })));
-  // une seule partie de Mines à la fois : une seule mise acceptée
+  // one Mines game at a time: only one bet accepted
   assert.equal(rs.filter(r => r.status === 200).length, 1);
   const after = (await req("/api/wallet", { cookie: B.cookie })).data.balance;
   assert.equal(after, before - bet);
@@ -106,7 +106,7 @@ await check("mises en rafale : jamais de solde négatif ni de double dépense", 
     req("/api/play/roulette", { method: "POST", body: { bets: [{ type: "number", value: 0, amount: bet }] }, cookie: B.cookie })));
   const w = (await req("/api/wallet", { cookie: B.cookie })).data;
   assert.ok(w.balance >= 0);
-  // comptabilité exacte : chaque pari accepté a été débité une fois et payé une fois
+  // exact accounting: each accepted bet was debited once and paid once
   const accepted = rs2.filter(r => r.status === 200).map(r => r.data);
   const paid = accepted.reduce((a, r) => a + r.payout, 0);
   assert.equal(w.balance, before - bet * accepted.length + paid);
@@ -115,13 +115,13 @@ await check("mises en rafale : jamais de solde négatif ni de double dépense", 
   assert.equal(ledger[0].balance, w.balance);
 });
 
-// ce que fait « curl .../hook.py | python3 - setup CODE » : échanger le code contre un jeton
+// what "curl .../hook.py | python3 - setup CODE" does: swap the code for a token
 async function setupToken(cookie) {
   const { code: c } = (await req("/api/setup-code", { method: "POST", body: {}, cookie })).data;
   return (await req("/api/setup", { method: "POST", origin: null, body: { code: c } })).data.token;
 }
 
-await check("mot de passe : obligatoire, connexion, blocage, réinitialisation", async () => {
+await check("password: required, sign in, lockout, reset", async () => {
   const inv = await admin("/admin/invites", { label: "mdp" });
   const who = `Mdp${uniq()}`;
   assert.equal((await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: who, password: "court" } })).status, 400);
@@ -143,7 +143,7 @@ await check("mot de passe : obligatoire, connexion, blocage, réinitialisation",
   assert.equal((await login(who, PW)).status, 401);
 });
 
-await check("code d'installation : un seul usage, sans cookie", async () => {
+await check("setup code: single use, no cookie", async () => {
   const { code: c } = (await req("/api/setup-code", { method: "POST", body: {}, cookie: A.cookie })).data;
   assert.match(c, /^[A-Za-z0-9_-]{43}$/);
   const r = await req("/api/setup", { method: "POST", origin: null, body: { code: c } });
@@ -152,13 +152,13 @@ await check("code d'installation : un seul usage, sans cookie", async () => {
   assert.equal((await req("/api/setup", { method: "POST", origin: null, body: { code: c } })).status, 401);
   assert.equal((await req("/api/setup", { method: "POST", origin: null, body: { code: "faux" } })).status, 401);
   assert.equal((await req("/api/setup-code", { method: "POST", body: {} })).status, 401);
-  // un nouveau code remplace l'ancien
+  // a new code replaces the old one
   const c1 = (await req("/api/setup-code", { method: "POST", body: {}, cookie: A.cookie })).data.code;
   await req("/api/setup-code", { method: "POST", body: {}, cookie: A.cookie });
   assert.equal((await req("/api/setup", { method: "POST", origin: null, body: { code: c1 } })).status, 401);
 });
 
-await check("inviter depuis la page : réservé à l'organisateur", async () => {
+await check("invite from the page: organizer only", async () => {
   assert.equal((await req("/api/invite", { method: "POST", body: {}, cookie: A.cookie })).status, 403);
   const inv = await admin("/admin/invites", { label: "chef", admin: true });
   const boss = `Chef${uniq()}`;
@@ -174,7 +174,7 @@ await check("inviter depuis la page : réservé à l'organisateur", async () => 
   assert.equal((await req("/api/me", { cookie: g.setCookie.split(";")[0] })).data.admin, false);
 });
 
-await check("jeton de hook : gains Claude Code et OpenCode", async () => {
+await check("hook token: Claude Code and OpenCode earnings", async () => {
   hookToken = await setupToken(A.cookie);
   assert.match(hookToken, /^[A-Za-z0-9_-]{43}$/);
   const earn = (body, t = hookToken) => req("/api/earn", { method: "POST", body, origin: null, headers: { Authorization: `Bearer ${t}` } });
@@ -188,13 +188,13 @@ await check("jeton de hook : gains Claude Code et OpenCode", async () => {
   assert.ok((await earn({ event: "tool", id: crypto.randomUUID() })).data.gained >= 5);
   assert.equal((await earn({ event: "Triche", id: crypto.randomUUID() })).status, 400);
   assert.equal((await earn({ event: "Stop", id: crypto.randomUUID() }, "faux")).status, 401);
-  // un nouveau jeton révoque l'ancien
+  // a new token revokes the old one
   const t2 = await setupToken(A.cookie);
   assert.equal((await earn({ check: true })).status, 401);
   hookToken = t2;
 });
 
-await check("plafond horaire des gains", async () => {
+await check("hourly earnings cap", async () => {
   const earn = () => req("/api/earn", { method: "POST", origin: null, body: { event: "PostToolUse", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${hookToken}` } });
   let capped = false;
   for (let i = 0; i < 420 && !capped; i += 10) {
@@ -204,7 +204,7 @@ await check("plafond horaire des gains", async () => {
   assert.ok(capped);
 });
 
-await check("classement en direct par WebSocket", async () => {
+await check("live leaderboard over WebSocket", async () => {
   const ws = new WebSocket(BASE.replace("http", "ws") + "/api/live", { headers: { Cookie: A.cookie, Origin: BASE } });
   const msgs = [];
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
@@ -215,11 +215,11 @@ await check("classement en direct par WebSocket", async () => {
   const played = await req("/api/play/slots", { method: "POST", body: { bet: 10 }, cookie: A.cookie });
   assert.equal(played.status, 200);
   await new Promise(r => setTimeout(r, 500));
-  assert.ok(msgs.length >= 2, "mise à jour poussée");
+  assert.ok(msgs.length >= 2, "update pushed");
   ws.close();
 });
 
-await check("WebSocket refusé sans session ou depuis un autre site", async () => {
+await check("WebSocket refused without a session or from another site", async () => {
   for (const headers of [{ Origin: BASE }, { Cookie: A.cookie, Origin: "https://pirate.example" }]) {
     const ws = new WebSocket(BASE.replace("http", "ws") + "/api/live", { headers });
     const opened = await new Promise(res => { ws.onopen = () => res(true); ws.onerror = () => res(false); });
@@ -227,7 +227,7 @@ await check("WebSocket refusé sans session ou depuis un autre site", async () =
   }
 });
 
-await check("en-têtes de sécurité partout", async () => {
+await check("security headers everywhere", async () => {
   for (const p of ["/", "/app.js", "/api/me"]) {
     const res = await fetch(BASE + p);
     assert.match(res.headers.get("content-security-policy"), /default-src 'self'/);
@@ -236,7 +236,7 @@ await check("en-têtes de sécurité partout", async () => {
   }
 });
 
-await check("révocation par l'admin", async () => {
+await check("revoked by the admin", async () => {
   const pseudo = `Carl${uniq()}`;
   const C = await newPlayer(pseudo);
   const id = (await admin("/admin/players")).data.find(p => p.pseudo === pseudo).id;
@@ -245,7 +245,7 @@ await check("révocation par l'admin", async () => {
   assert.ok(!(await req("/api/board", { cookie: A.cookie })).data.players.some(p => p.pseudo === pseudo));
 });
 
-await check("supprimer son compte efface tout", async () => {
+await check("deleting your account erases everything", async () => {
   const D = await newPlayer(`Dora${uniq()}`);
   const me = (await req("/api/me", { cookie: D.cookie })).data;
   assert.equal((await req("/api/account/delete", { method: "POST", body: { confirm: "non" }, cookie: D.cookie })).status, 400);
@@ -255,9 +255,9 @@ await check("supprimer son compte efface tout", async () => {
   assert.ok(!board.players.some(p => p.pseudo === me.pseudo));
 });
 
-await check("déconnexion", async () => {
+await check("sign out", async () => {
   await req("/api/logout", { method: "POST", body: {}, cookie: A.cookie });
   assert.equal((await req("/api/wallet", { cookie: A.cookie })).status, 401);
 });
 
-console.log(`\n${ok} vérifications passées`);
+console.log(`\n${ok} checks passed`);

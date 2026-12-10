@@ -1,13 +1,13 @@
-// Un Durable Object par joueur : son portefeuille et le journal de chaque mouvement de jetons.
-// Chaque action lit, modifie et enregistre le portefeuille sans attente intermédiaire :
-// deux onglets ou deux appareils ne peuvent pas dépenser deux fois la même mise.
+// One Durable Object per player: their wallet and the log of every token movement.
+// Each action reads, changes and saves the wallet with no await in between:
+// two tabs or two devices can never spend the same bet twice.
 import { DurableObject } from "cloudflare:workers";
 import * as C from "./casino.js";
 
-const ACTIONS_PER_10S = 60;       // largement au-dessus d'un jeu normal, même le Crash qui interroge 4 fois par seconde
-const EARN_PER_HOUR = 400;        // plafond d'événements Claude Code acceptés par heure
+const ACTIONS_PER_10S = 60;       // well above normal play, even Crash which polls 4 times a second
+const EARN_PER_HOUR = 400;        // cap on AI events accepted per hour
 const LEDGER_KEEP = 5000;
-const BIG_WIN = 5000;             // gain net à partir duquel le salon l'annonce
+const BIG_WIN = 5000;             // net win from which the lobby announces it
 
 export class Player extends DurableObject {
   constructor(ctx, env) {
@@ -115,8 +115,8 @@ export class Player extends DurableObject {
     return this.sql.exec("SELECT ts, kind, delta, balance FROM ledger ORDER BY id DESC LIMIT ?", Math.min(limit, 500)).toArray();
   }
 
-  // un seul envoi vers le salon à la fois : pendant une rafale, seul le dernier état part,
-  // et les gros gains attendent leur tour dans une file pour qu'aucun ne se perde
+  // one send to the lobby at a time: during a burst, only the latest state goes out,
+  // and big wins wait in a queue so none gets lost
   publish(w, highlight) {
     const profile = this.get("profile");
     if (!profile) return;
