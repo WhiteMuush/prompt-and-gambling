@@ -102,38 +102,18 @@
 
   <section class="game" id="pot" data-title="The pot">
     <div class="pot-page">
-      <div class="pot-card">
-        <p class="label muted">In the pot</p>
-        <div class="pot-total" id="pot-total">0</div>
-        <div class="countdown" id="pot-countdown" role="timer" aria-label="Time left before the draw">
-          <div><b id="cd-d">0</b><span>days</span></div>
-          <div><b id="cd-h">00</b><span>hours</span></div>
-          <div><b id="cd-m">00</b><span>min</span></div>
-          <div><b id="cd-s">00</b><span>sec</span></div>
-        </div>
-        <p class="muted small">Draw on Friday at 16:00, Paris time</p>
-      </div>
-      <form class="pot-card" id="pot-form">
-        <p class="label muted">Your chance</p>
-        <div class="pot-chance" id="pot-chance">0%</div>
-        <p class="muted small" id="pot-mine">Put something in to enter the draw.</p>
-        <div class="chips">
-          <button type="button" class="chip" data-pot="50">50</button>
-          <button type="button" class="chip" data-pot="100">100</button>
-          <button type="button" class="chip" data-pot="500">500</button>
-          <button type="button" class="chip" data-pot="1000">1k</button>
-        </div>
-        <div class="pot-put">
-          <input type="number" id="pot-amount" min="10" max="5000" step="10" value="100" inputmode="numeric" aria-label="Tokens to put in the pot">
-          <button class="primary" type="submit">Put in</button>
-        </div>
-        <p class="muted small">Deposits are final.</p>
+      <form class="pot-put" id="pot-form">
+        <input type="number" id="pot-amount" min="10" max="5000" step="1" inputmode="numeric" placeholder="Your credits" aria-label="Credits to add to the pot" required>
+        <button class="primary" type="submit">Add</button>
       </form>
-      <div class="pot-foot">
-        <p class="label muted">In the running</p>
-        <ul class="pot-list" id="pot-list"></ul>
-        <p class="muted small" id="pot-last"></p>
+      <div class="pot-wheel">
+        <svg id="pot-wheel" viewBox="0 0 200 200" role="img" aria-label="Share of each player in the pot"></svg>
+        <div class="pot-center">
+          <div class="pot-total" id="pot-total">0</div>
+          <div class="muted pot-when" id="pot-when"></div>
+        </div>
       </div>
+      <ul class="pot-legend" id="pot-legend"></ul>
     </div>
   </section>
 

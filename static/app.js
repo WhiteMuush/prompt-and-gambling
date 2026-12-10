@@ -1060,41 +1060,42 @@ const GAME_NAME = { slots: "on the slots", roulette: "at roulette", blackjack: "
 /* ---------- Weekly pot ---------- */
 let POT = null;
 const pad = n => String(n).padStart(2, "0");
+const SLICE = ["#b5121b", "#1d1d1b", "#c99a2e", "#2f5d50", "#3a5a8c", "#7a3b69", "#a0522d", "#6b5b4b"];
 
 function tick() {
   if (!POT) return;
   const s = Math.max(0, Math.floor(POT.draw_at - Date.now() / 1000));
-  $("#cd-d").textContent = Math.floor(s / 86400);
-  $("#cd-h").textContent = pad(Math.floor(s % 86400 / 3600));
-  $("#cd-m").textContent = pad(Math.floor(s % 3600 / 60));
-  $("#cd-s").textContent = pad(s % 60);
-  $("#pot-countdown").classList.toggle("soon", s < 3600);
+  const d = Math.floor(s / 86400), h = pad(Math.floor(s % 86400 / 3600)), m = pad(Math.floor(s % 3600 / 60));
+  $("#pot-when").textContent = `Friday 16:00, in ${d ? d + "d " : ""}${h}:${m}:${pad(s % 60)}`;
 }
 setInterval(tick, 1000);
 
 function renderPot(pot) {
   if (!pot) return;
   POT = pot;
-  const mine = pot.entries.find(e => ME && e.id === ME.id)?.amount || 0;
-  const pct = e => pot.total ? Math.round(e * 1000 / pot.total) / 10 : 0;
   $("#pot-total").textContent = fmt(pot.total);
-  $("#pot-chance").textContent = `${pct(mine)}%`;
-  $("#pot-mine").textContent = mine ? `You put in ${fmt(mine)} of ${fmt(pot.total)}.` : "Put something in to enter the draw.";
-  $("#pot-list").innerHTML = pot.entries.length
-    ? pot.entries.map(e => `<li class="${ME && e.id === ME.id ? "me" : ""}"><b>${esc(e.pseudo)}</b><span>${fmt(e.amount)}</span><span class="muted">${pct(e.amount)}%</span></li>`).join("")
-    : `<li class="muted">Nobody yet. Be the first.</li>`;
-  $("#pot-last").innerHTML = pot.last ? `Last draw: <b>${esc(pot.last.pseudo)}</b> took ${fmt(pot.last.amount)} with a ${pot.last.chance}% chance.` : "";
+  const r = 80, C = 2 * Math.PI * r;
+  let at = 0;
+  $("#pot-wheel").innerHTML = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="var(--line)" stroke-width="28"/>` +
+    pot.entries.map((e, i) => {
+      const len = e.amount / pot.total * C;
+      const arc = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="${SLICE[i % SLICE.length]}" stroke-width="28"
+        stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-at}"><title>${esc(e.pseudo)}</title></circle>`;
+      at += len;
+      return arc;
+    }).join("");
+  $("#pot-legend").innerHTML = pot.entries.map((e, i) => `<li class="${ME && e.id === ME.id ? "me" : ""}">
+    <i style="background:${SLICE[i % SLICE.length]}"></i><b>${esc(e.pseudo)}</b>${Math.round(e.amount * 100 / pot.total)}%</li>`).join("");
   tick();
 }
 
-$$("[data-pot]").forEach(c => c.onclick = () => { $("#pot-amount").value = c.dataset.pot; });
 $("#pot-form").addEventListener("submit", async e => {
   e.preventDefault();
   const amount = Number($("#pot-amount").value);
   try {
     const r = await api("/api/pot/deposit", { amount });
     renderPot(r.pot);
-    toast(`<b>${fmt(amount)}</b> in the pot. Good luck on Friday!`);
+    $("#pot-amount").value = "";
     await poll();
   } catch (err) { toast(`<b>!</b> ${esc(err.message)}`, true); }
 });
