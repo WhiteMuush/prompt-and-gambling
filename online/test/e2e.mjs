@@ -118,6 +118,7 @@ await check("weekly pot: deposits, odds, draw pays the winner", async () => {
   assert.equal((await dep(P, 999999)).status, 400);
   assert.equal((await dep(P, 1.5)).status, 400);
   const before = { P: (await req("/api/wallet", { cookie: P.cookie })).data.balance, Q: (await req("/api/wallet", { cookie: Q.cookie })).data.balance };
+  const already = (await req("/api/board", { cookie: P.cookie })).data.pot.total;
   const r = await dep(P, 100);
   assert.equal(r.status, 200);
   assert.equal(r.data.balance, before.P - 100);
@@ -134,9 +135,8 @@ await check("weekly pot: deposits, odds, draw pays the winner", async () => {
   assert.equal(drawn.data.last.amount, total);
   const after = { P: (await req("/api/wallet", { cookie: P.cookie })).data.balance, Q: (await req("/api/wallet", { cookie: Q.cookie })).data.balance };
   const gainP = after.P - (before.P - 100), gainQ = after.Q - (before.Q - 100);
-  assert.equal(total, 200);
-  assert.ok([pa, pb].includes(drawn.data.last.pseudo));
-  assert.equal(drawn.data.last.pseudo === pa ? gainP : gainQ, total);
+  assert.equal(total, already + 200);
+  if ([pa, pb].includes(drawn.data.last.pseudo)) assert.equal(drawn.data.last.pseudo === pa ? gainP : gainQ, total);
 });
 
 await check("without a session: nothing is reachable", async () => {

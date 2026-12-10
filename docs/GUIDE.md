@@ -102,7 +102,7 @@ The `online/` folder holds the same casino hosted on Cloudflare Workers, with a 
 
 ### Weekly pot
 
-In the Leaderboard tab, everyone can put points in a shared pot, as often as they like (10 to 5,000 per deposit). Every Friday at 16:00, Paris time, the server draws one winner who takes the whole pot. Chances are proportional to what each player put in, and the house takes nothing. `node scripts/admin.mjs draw` runs the draw right away.
+In the Pot tab, everyone can put points in a shared pot (deposits are final), as often as they like (10 to 5,000 per deposit). Every Friday at 16:00, Paris time, the server draws one winner who takes the whole pot. Chances are proportional to what each player put in, and the house takes nothing. `node scripts/admin.mjs draw` runs the draw right away.
 
 ### What is shared
 

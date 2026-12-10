@@ -146,7 +146,7 @@ function betbox(name, def) {
 }
 
 function setTitle(text) {
-  $("#title").innerHTML = [...text].map((c, i) => `<span style="animation-delay:${i * 35}ms">${c}</span>`).join("");
+  $("#title").innerHTML = [...text].map((c, i) => `<span style="animation-delay:${i * 35}ms">${c === " " ? "&nbsp;" : c}</span>`).join("");
 }
 $$(".tab[data-game]").forEach(b => b.onclick = () => {
   if (typeof autoOn !== "undefined" && autoOn) setAuto(false);
@@ -180,6 +180,9 @@ const RULES = {
     "Cash out before the crash: you win your bet × the multiplier.",
     "Auto: the game cashes out for you at the multiplier you set."],
 };
+RULES.pot = ["Put points in the pot whenever you like, 10 to 5,000 at a time.",
+  "Friday at 16:00 (Paris), one player is drawn and takes the whole pot.",
+  "Your chance is your share of the pot. Deposits are final."];
 const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; };
 $("#rules").addEventListener("beforetoggle", e => {
   if (e.newState !== "open") return;
@@ -1054,30 +1057,48 @@ $("#pane").addEventListener("click", async e => {
 const GAME_NAME = { slots: "on the slots", roulette: "at roulette", blackjack: "at blackjack", poker: "at poker",
   mines: "at Mines", crash: "at Crash", "shop/chest": "in a chest", pot: "from the weekly pot" };
 
-function untilDraw(at) {
-  const s = Math.max(0, at - Date.now() / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-  return d ? `in ${d} d ${h} h` : h ? `in ${h} h ${m} min` : `in ${m} min`;
+/* ---------- Weekly pot ---------- */
+let POT = null;
+const pad = n => String(n).padStart(2, "0");
+
+function tick() {
+  if (!POT) return;
+  const s = Math.max(0, Math.floor(POT.draw_at - Date.now() / 1000));
+  $("#cd-d").textContent = Math.floor(s / 86400);
+  $("#cd-h").textContent = pad(Math.floor(s % 86400 / 3600));
+  $("#cd-m").textContent = pad(Math.floor(s % 3600 / 60));
+  $("#cd-s").textContent = pad(s % 60);
+  $("#pot-countdown").classList.toggle("soon", s < 3600);
 }
+setInterval(tick, 1000);
 
 function renderPot(pot) {
   if (!pot) return;
+  POT = pot;
   const mine = pot.entries.find(e => ME && e.id === ME.id)?.amount || 0;
+  const pct = e => pot.total ? Math.round(e * 1000 / pot.total) / 10 : 0;
   $("#pot-total").textContent = fmt(pot.total);
-  $("#pot-info").textContent = `Draw Friday 16:00 (Paris), ${untilDraw(pot.draw_at)}. ` + (mine
-    ? `You put in ${fmt(mine)}: ${Math.round(mine * 100 / pot.total)}% chance to take it all.`
-    : `${pot.entries.length ? pot.entries.length + " in so far. " : ""}The more you put in, the better your chance.`);
+  $("#pot-chance").textContent = `${pct(mine)}%`;
+  $("#pot-mine").textContent = mine ? `You put in ${fmt(mine)} of ${fmt(pot.total)}.` : "Put something in to enter the draw.";
+  $("#pot-list").innerHTML = pot.entries.length
+    ? pot.entries.map(e => `<li class="${ME && e.id === ME.id ? "me" : ""}"><b>${esc(e.pseudo)}</b><span>${fmt(e.amount)}</span><span class="muted">${pct(e.amount)}%</span></li>`).join("")
+    : `<li class="muted">Nobody yet. Be the first.</li>`;
   $("#pot-last").innerHTML = pot.last ? `Last draw: <b>${esc(pot.last.pseudo)}</b> took ${fmt(pot.last.amount)} with a ${pot.last.chance}% chance.` : "";
+  tick();
 }
 
+$$("[data-pot]").forEach(c => c.onclick = () => { $("#pot-amount").value = c.dataset.pot; });
 $("#pot-form").addEventListener("submit", async e => {
   e.preventDefault();
+  const amount = Number($("#pot-amount").value);
   try {
-    const r = await api("/api/pot/deposit", { amount: Number($("#pot-amount").value) });
+    const r = await api("/api/pot/deposit", { amount });
     renderPot(r.pot);
-    toast(`<b>${fmt(Number($("#pot-amount").value))}</b> in the weekly pot. Good luck on Friday!`);
+    toast(`<b>${fmt(amount)}</b> in the pot. Good luck on Friday!`);
     await poll();
   } catch (err) { toast(`<b>!</b> ${esc(err.message)}`, true); }
 });
+
 let lastFeed = null;
 
 function renderBoard(b) {
