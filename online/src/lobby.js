@@ -2,7 +2,7 @@
 // Only the nickname, balance, rank and biggest win leave this place.
 import { DurableObject } from "cloudflare:workers";
 import { rng } from "./rng.js";
-import { nextDraw } from "./pot.js";
+import { nextDraw, depositsOpen, CLOSE_MS } from "./pot.js";
 
 const FEED_KEEP = 20;
 
@@ -43,11 +43,18 @@ export class Lobby extends DurableObject {
   /* ---------- Weekly pot: everyone deposits, Friday 16:00 (Paris) one depositor takes it all ---------- */
   potView() {
     const entries = this.sql.exec("SELECT id, pseudo, amount FROM pot ORDER BY amount DESC").toArray();
-    return { total: entries.reduce((a, e) => a + e.amount, 0), entries, draw_at: this.meta("draw_at") || nextDraw(Date.now()) / 1000,
+    const draw_at = this.meta("draw_at") || nextDraw(Date.now()) / 1000;
+    return { total: entries.reduce((a, e) => a + e.amount, 0), entries, draw_at, closes_at: draw_at - CLOSE_MS / 1000,
       last: this.meta("last_draw") };
   }
 
+  async potOpen() {
+    const now = Date.now();
+    return depositsOpen(now, (await this.ctx.storage.getAlarm()) || nextDraw(now));
+  }
+
   async potAdd(id, pseudo, amount) {
+    if (!(await this.potOpen())) return { closed: true };
     this.sql.exec(`INSERT INTO pot (id, pseudo, amount) VALUES (?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET pseudo = excluded.pseudo, amount = amount + excluded.amount`, id, pseudo, amount);
     if (!(await this.ctx.storage.getAlarm())) {

@@ -13,6 +13,10 @@ function offset(ms) {
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
 }
 
+// deposits close one hour before the draw (Friday 15:00, Paris)
+export const CLOSE_MS = 3600_000;
+export const depositsOpen = (nowMs, drawMs) => drawMs - nowMs > CLOSE_MS;
+
 export function nextDraw(nowMs) {
   const p = parisParts(nowMs);
   const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday);

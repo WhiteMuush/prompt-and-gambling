@@ -3,6 +3,7 @@ import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import * as C from "../src/casino.js";
 import { rng } from "../src/rng.js";
+import { nextDraw, depositsOpen } from "../src/pot.js";
 
 const { BetError, deps } = C;
 const original = { ...deps, ...Object.fromEntries(Object.entries(rng).map(([k, v]) => [`rng_${k}`, v])) };
@@ -444,3 +445,16 @@ describe("Claude Code earnings", () => {
   });
 });
 
+
+describe("weekly pot schedule", () => {
+  test("deposits open until Friday 15:00 Paris, closed until the 16:00 draw, open again after", () => {
+    const thu = Date.parse("2026-12-10T12:00:00Z");            // Thursday
+    const draw = nextDraw(thu);
+    assert.equal(draw, Date.parse("2026-12-11T15:00:00Z"));    // Friday 16:00 Paris (UTC+1)
+    assert.ok(depositsOpen(Date.parse("2026-12-11T13:59:00Z"), draw));   // 14:59 Paris
+    assert.ok(!depositsOpen(Date.parse("2026-12-11T14:00:00Z"), draw));  // 15:00 Paris
+    assert.ok(!depositsOpen(Date.parse("2026-12-11T14:59:00Z"), draw));  // 15:59 Paris
+    const after = Date.parse("2026-12-11T15:00:01Z");
+    assert.ok(depositsOpen(after, nextDraw(after)));
+  });
+});

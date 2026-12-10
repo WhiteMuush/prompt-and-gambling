@@ -9,6 +9,8 @@ const EARN_PER_HOUR = 400;        // cap on AI events accepted per hour
 const LEDGER_KEEP = 5000;
 const BIG_WIN = 5000;             // net win from which the lobby announces it
 
+const CLOSED = "Deposits are closed until the draw: they close Friday at 15:00 and reopen right after 16:00";
+
 export class Player extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -123,6 +125,7 @@ export class Player extends DurableObject {
       return { status: 400, body: { error: `Deposit between ${C.POT_MIN} and ${C.MAX_BET.toLocaleString("en-US")}` } };
     }
     if (this.limited()) return { status: 429, body: { error: "Too many requests, slow down a little" } };
+    if (!(await this.env.LOBBY.getByName("lobby").potOpen())) return { status: 400, body: { error: CLOSED } };
     const profile = this.get("profile");
     const w = this.load(), before = w.balance;
     if (amount > w.balance) return { status: 400, body: { error: "Not enough tokens" } };
@@ -131,6 +134,7 @@ export class Player extends DurableObject {
     this.save(w, "pot", before);
     try {
       const pot = await this.env.LOBBY.getByName("lobby").potAdd(profile.id, profile.pseudo, amount);
+      if (pot.closed) throw new Error("closed");
       this.publish(w, null);
       return { status: 200, body: { balance: w.balance, pot } };
     } catch (e) {
@@ -138,6 +142,7 @@ export class Player extends DurableObject {
       back.balance += amount;
       C.addEvent(back, amount, "Weekly pot deposit refunded", "pot");
       this.save(back, "pot refund", b2);
+      if (e.message === "closed") return { status: 400, body: { error: CLOSED } };
       throw e;
     }
   }

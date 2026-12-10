@@ -180,7 +180,7 @@ const RULES = {
     "Cash out before the crash: you win your bet × the multiplier.",
     "Auto: the game cashes out for you at the multiplier you set."],
 };
-RULES.pot = ["The big draw of the week. Add credits whenever you like, 10 to 5,000 at a time.",
+RULES.pot = ["The big draw of the week. Add credits until Friday 15:00 (Paris), 10 to 5,000 at a time.",
   "Friday at 16:00 (Paris), one player is drawn and takes the whole pot.",
   "Your chance is your share of the pot. Deposits are final."];
 const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; };
@@ -1064,9 +1064,14 @@ const SLICE = ["#b5121b", "#1d1d1b", "#c99a2e", "#2f5d50", "#3a5a8c", "#7a3b69",
 
 function tick() {
   if (!POT) return;
-  const s = Math.max(0, Math.floor(POT.draw_at - Date.now() / 1000));
-  const d = Math.floor(s / 86400), h = pad(Math.floor(s % 86400 / 3600)), m = pad(Math.floor(s % 3600 / 60));
-  $("#pot-when").textContent = s ? `Draw in ${d ? d + "d " : ""}${h}:${m}:${pad(s % 60)}` : "Drawing…";
+  const now = Date.now() / 1000;
+  const left = t => { const s = Math.max(0, Math.floor(t - now)), d = Math.floor(s / 86400);
+    return `${d ? d + "d " : ""}${pad(Math.floor(s % 86400 / 3600))}:${pad(Math.floor(s % 3600 / 60))}:${pad(s % 60)}`; };
+  const open = now < POT.closes_at;
+  $("#pot-when").textContent = open ? `Bets close in ${left(POT.closes_at)}` : now < POT.draw_at ? `Draw in ${left(POT.draw_at)}` : "Drawing…";
+  $("#pot-form").classList.toggle("closed", !open);
+  $("#pot-amount").disabled = $("#pot-form button").disabled = !open;
+  $("#pot-amount").placeholder = open ? "Your credits" : "Closed until the draw";
 }
 setInterval(tick, 1000);
 
