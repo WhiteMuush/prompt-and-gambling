@@ -344,11 +344,13 @@ describe("house", () => {
     C.publicWallet(w);
     assert.equal(w.free_chests.maison, 1);
   });
-  test("new rank gives a black chest", () => {
-    fresh({ balance: 10000, wagered_total: 4990 });
-    call("play/slots", { bet: 20 });
-    assert.equal(C.rankOf(w).name, "Regular");
-    assert.equal(w.free_chests.noir, 1);
+  test("mines cancelled without a tile: bet back, not counted as wagered", () => {
+    fresh({ balance: 1000 });
+    call("play/mines", { action: "start", bet: 100, mines: 3 });
+    const r = call("play/mines", { action: "cashout" });
+    assert.equal(r.cancelled, true);
+    assert.equal(w.balance, 1000);
+    assert.equal(w.wagered_total, 0);
   });
   test("unknown route or invalid body", () => {
     assert.equal(C.handle(w, "play/toString", {}), null);
@@ -359,36 +361,56 @@ describe("house", () => {
 });
 
 describe("Claude Code earnings", () => {
-  beforeEach(() => fresh({ balance: 0 }));
+  let t;
+  beforeEach(() => { fresh({ balance: 0 }); t = 1_000_000; deps.now = () => t; });
   test("daily bonus only once", () => {
     C.earn(w, "Stop");
+    t += 60;
     C.earn(w, "Stop");
     assert.equal(w.balance, 200 + 25 + 25);
   });
-  test("tool earns 5", () => {
+  test("tool earns 2", () => {
     w.last_daily = C.today();
     C.earn(w, "PostToolUse");
-    assert.equal(w.balance, 5);
+    assert.equal(w.balance, 2);
+  });
+  test("strict pace: one reply a minute, one tool every 30 s", () => {
+    w.last_daily = C.today();
+    for (let i = 0; i < 50; i++) { C.earn(w, "Stop"); C.earn(w, "PostToolUse"); t += 1; }
+    assert.equal(w.balance, 25 + 2 + 2);
+    t += 60;
+    assert.equal(C.earn(w, "Stop"), 25);
   });
   test("rank bonus and Claude ×2", () => {
     w.last_daily = C.today();
-    w.wagered_total = 25000;
+    w.ai_total = 8000;
     C.earn(w, "Stop");
-    assert.equal(w.balance, 30);
-    w.boosts.claude_x2_until = deps.now() + 600;
+    assert.equal(w.balance, 27);
+    w.boosts.claude_x2_until = t + 600;
+    t += 60;
     C.earn(w, "Stop");
-    assert.equal(w.balance, 90);
+    assert.equal(w.balance, 27 + 54);
+  });
+  test("ranks follow AI points, not bets, and a new rank gives a black chest", () => {
+    w.last_daily = C.today();
+    w.wagered_total = 10_000_000;
+    assert.equal(C.rankOf(w).name, "Visitor");
+    w.ai_total = 1990;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).name, "Regular");
+    assert.equal(w.free_chests.noir, 1);
   });
   test("daily AI earnings cap, reset the next day", () => {
     w.last_daily = C.today();
-    w.boosts.claude_x2_until = deps.now() + 600;
-    for (let i = 0; i < 1000; i++) C.earn(w, "Stop");
+    for (let i = 0; i < 100; i++) { C.earn(w, "Stop"); t += 60; }
     assert.equal(w.balance, C.AI_DAILY_CAP);
     assert.equal(C.earn(w, "Stop"), 0);
     w.ai_day = "2000-01-01";
-    assert.equal(C.earn(w, "Stop"), 50);
+    t += 60;
+    assert.ok(C.earn(w, "Stop") > 0);
   });
   test("unknown event only earns the daily bonus", () => {
     assert.equal(C.earn(w, "Bidon"), 200);
   });
 });
+

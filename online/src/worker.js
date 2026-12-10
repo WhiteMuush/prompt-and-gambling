@@ -133,6 +133,7 @@ async function handleAdmin(request, env, url) {
   }
   if (url.pathname === "/admin/invites" && request.method === "GET") return json(await reg.listInvites());
   if (url.pathname === "/admin/players" && request.method === "GET") return json(await reg.listPlayers());
+  if (url.pathname === "/admin/board" && request.method === "GET") return json(await lobby(env).board());
   if (url.pathname === "/admin/reset" && request.method === "POST") {
     const players = (await reg.listPlayers()).filter(p => !p.disabled);
     const done = [];
@@ -140,6 +141,8 @@ async function handleAdmin(request, env, url) {
     await lobby(env).clearFeed();
     return json(done);
   }
+  const lg = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/ledger$/);
+  if (lg && request.method === "GET") return json(await playerOf(env, lg[1]).ledger(500));
   const pw = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/password$/);
   if (pw && request.method === "POST") {
     const temp = token().slice(0, 12);

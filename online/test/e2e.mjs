@@ -32,7 +32,7 @@ async function newPlayer(pseudo) {
   const cookie = r.setCookie.split(";")[0];
   // players start with no tokens: one AI reply (daily bonus included) funds the bets below
   const t = await setupToken(cookie);
-  await req("/api/earn", { method: "POST", origin: null, body: { event: "Stop", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
+  await req("/api/earn", { method: "POST", origin: null, body: { event: "PostToolUse", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
   return { cookie, url: inv.data.url };
 }
 
@@ -86,7 +86,7 @@ await check("start with 0 tokens and 5 free spins, admin season reset", async ()
   assert.equal(w.wagered_total, 0);
   // fund A again for the next checks
   const t = await setupToken(A.cookie);
-  await req("/api/earn", { method: "POST", origin: null, body: { event: "Stop", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
+  await req("/api/earn", { method: "POST", origin: null, body: { event: "PostToolUse", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
 });
 
 await check("group invite: several sign-ups, then closed", async () => {
@@ -232,8 +232,10 @@ await check("hook token: Claude Code and OpenCode earnings", async () => {
   const r1 = await earn({ event: "Stop", id });
   assert.ok(r1.data.gained >= 25);
   assert.equal((await earn({ event: "Stop", id })).data.duplicate, true);
-  assert.ok((await earn({ event: "reply", id: crypto.randomUUID() })).data.gained >= 25);
-  assert.ok((await earn({ event: "tool", id: crypto.randomUUID() })).data.gained >= 5);
+  // strict pace on the server: a second reply within the same minute earns nothing
+  assert.equal((await earn({ event: "reply", id: crypto.randomUUID() })).data.gained, 0);
+  await earn({ event: "tool", id: crypto.randomUUID() });
+  assert.equal((await earn({ event: "tool", id: crypto.randomUUID() })).data.gained, 0);
   assert.equal((await earn({ event: "Triche", id: crypto.randomUUID() })).status, 400);
   assert.equal((await earn({ event: "Stop", id: crypto.randomUUID() }, "faux")).status, 401);
   // a new token revokes the old one
@@ -260,8 +262,12 @@ await check("live leaderboard over WebSocket", async () => {
   await new Promise(r => setTimeout(r, 300));
   assert.ok(msgs[0].players.some(p => p.pseudo === a));
   assert.ok(Object.keys(msgs[0].players[0]).every(k => ["id", "pseudo", "balance", "rank", "biggest_win"].includes(k)));
-  const played = await req("/api/play/slots", { method: "POST", body: { bet: 10 }, cookie: A.cookie });
-  assert.equal(played.status, 200);
+  // a returned bet leaves the balance unchanged and pushes nothing: spin until it moves
+  for (let i = 0; i < 10; i++) {
+    const played = await req("/api/play/slots", { method: "POST", body: { bet: 10 }, cookie: A.cookie });
+    assert.equal(played.status, 200);
+    if (played.data.payout !== 10) break;
+  }
   await new Promise(r => setTimeout(r, 500));
   assert.ok(msgs.length >= 2, "update pushed");
   ws.close();

@@ -31,13 +31,14 @@ export function today(ts = deps.now()) {
 export const START_BALANCE = 1000;
 export const JACKPOT_SEED = 5000;
 
-// name, amount bet threshold, bonus on AI earnings (%), daily bonus
+// name, AI points threshold, bonus on AI earnings (%), daily bonus.
+// Ranks follow points earned with the AI, capped per day: they cannot be farmed by replaying games.
 export const RANKS = [
   ["Visitor", 0, 0, 200],
-  ["Regular", 5_000, 10, 300],
-  ["Insider", 25_000, 20, 450],
-  ["Patron", 100_000, 35, 700],
-  ["Legend", 500_000, 50, 1000],
+  ["Regular", 2_000, 5, 250],
+  ["Insider", 8_000, 10, 300],
+  ["Patron", 25_000, 15, 400],
+  ["Legend", 60_000, 20, 500],
 ];
 
 export const MISSION_POOL = {
@@ -91,7 +92,7 @@ export function addEvent(w, amount, label, source = "claude") {
 }
 
 export function rankOf(w) {
-  const xp = w.wagered_total;
+  const xp = w.ai_total || 0;
   let idx = 0;
   RANKS.forEach((r, i) => { if (xp >= r[1]) idx = i; });
   const [name, base, claude_bonus, daily] = RANKS[idx];
@@ -104,13 +105,7 @@ export function rankOf(w) {
 export function addHistory(w, game, bet, payout, detail) {
   w.history.push({ game, bet, payout, detail, ts: floor(deps.now()) });
   w.history = w.history.slice(-30);
-  const before = rankOf(w).index;
   w.wagered_total += bet;
-  if (rankOf(w).index > before) {
-    // each new rank gives a Black chest
-    w.free_chests.noir = (w.free_chests.noir || 0) + 1;
-    addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
-  }
   if (bet) missionEvent(w, "wager", bet);
   w.won_total += payout;
   w.biggest_win = Math.max(w.biggest_win, payout - bet);
@@ -159,10 +154,11 @@ export function stake(w, amount) {
 
 /* ================= Gains Claude Code ================= */
 
-export const REWARDS = { Stop: [25, "Reply finished"], PostToolUse: [5, "Tool used"] };
-// a very big AI day earns about 6,000: beyond that, nothing. A script that fakes events
-// therefore never earns more than a real heavy user.
-export const AI_DAILY_CAP = 6000;
+// strict pace: a reply counts at most once a minute, a tool at most once every 30 seconds,
+// and a day of AI work tops out at 1,500 points. A fast agent or a script that fakes events
+// earns exactly what a steady human-paced session earns, never more.
+export const REWARDS = { Stop: [25, "Reply finished", 60], PostToolUse: [2, "Tool used", 30] };
+export const AI_DAILY_CAP = 1500;
 
 export function earn(w, event) {
   const rank = rankOf(w);
@@ -176,7 +172,10 @@ export function earn(w, event) {
     addEvent(w, rank.daily, `Daily bonus, ${rank.name}`);
   }
   if (REWARDS[event]) {
-    let [amount, label] = REWARDS[event];
+    let [amount, label, gap] = REWARDS[event];
+    w.ai_last ??= {};
+    if (deps.now() - (w.ai_last[event] || 0) < gap) return gained;
+    w.ai_last[event] = deps.now();
     amount = floor(amount * (100 + rank.claude_bonus) / 100);
     if (w.boosts.claude_x2_until > deps.now()) {
       amount *= 2;
@@ -189,6 +188,13 @@ export function earn(w, event) {
     amount = Math.min(amount, AI_DAILY_CAP - w.ai_today);
     if (amount <= 0) return gained;
     w.ai_today += amount;
+    const before = rankOf(w).index;
+    w.ai_total = (w.ai_total || 0) + amount;
+    if (rankOf(w).index > before) {
+      // each new rank gives a Black chest
+      w.free_chests.noir = (w.free_chests.noir || 0) + 1;
+      addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
+    }
     if (event === "Stop") missionEvent(w, "claude_stop");
     w.balance += amount;
     w.earned_total += amount;
@@ -494,7 +500,15 @@ export function playMines(w, body) {
     if (g.revealed.length === MINES_CELLS - g.mines.length) return minesEnd(w, g, mult(), { safe: true });
     return minesView(g, { safe: true });
   }
-  if (action === "cashout") return minesEnd(w, g, mult());
+  if (action === "cashout") {
+    // no tile revealed: the game is cancelled and the bet returned, it does not count as wagered
+    if (!g.revealed.length) {
+      w.balance += g.bet;
+      w.mines_game = null;
+      return minesView(g, { done: true, payout: g.bet, mines: g.mines, cancelled: true });
+    }
+    return minesEnd(w, g, mult());
+  }
   throw new BetError("Unknown action");
 }
 
@@ -774,6 +788,7 @@ export function publicShop() {
   return {
     catalog: CATALOG,
     chests: Object.fromEntries(Object.entries(CHESTS).map(([k, c]) => [k, { name: c.name, price: c.price, rank: c.rank, odds: odds(c.table) }])),
+    rank_basis: "earned",
     ranks: RANKS.map(([name, at, claude_bonus, daily]) => ({ name, at, claude_bonus, daily })),
   };
 }

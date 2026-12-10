@@ -47,7 +47,7 @@ The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:
 - daily bonus from 200 to 1,000 depending on your rank;
 - rank bonus on these earnings (up to +50%), doubled with the Claude ×2 boost.
 
-Online, AI earnings are capped at 6,000 tokens a day. The Claude Code status line shows your balance (`statusline.py`).
+Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned (Regular 2,000, Insider 8,000, Patron 25,000, Legend 60,000), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
 
 ## The House
 
@@ -98,7 +98,7 @@ The `online/` folder holds the same casino hosted on Cloudflare Workers, with a 
 - **No secret stored in clear**: invites, sessions and tokens are only kept as SHA-256 hashes.
 - **Randomness and balances on the server only**: one Durable Object per player handles its actions one at a time, so two tabs can never spend the same bet twice. Every token movement is written to a log.
 - **Web protections**: origin check on every action, strict content security policy, no external resource (fonts hosted on the site), per-player rate limit.
-- **AI earnings**: each event has a unique id (duplicates are ignored), a cap of 400 events per hour and 6,000 tokens per day limits cheating.
+- **AI earnings**: each event has a unique id (duplicates are ignored), the server paces events (one reply a minute, one tool every 30 seconds) and caps AI points at 1,500 a day, so a fast agent or a script earns no more than a steady session.
 
 ### What is shared
 

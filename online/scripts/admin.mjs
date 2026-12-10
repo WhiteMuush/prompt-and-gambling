@@ -37,6 +37,9 @@ if (cmd === "invite" || cmd === "invite-admin") {
   const uses = Number(arg) || 20;
   const r = await call("/admin/invites", { label: `group of ${uses}`, uses });
   console.log(`${r.url}\nGroup link: ${uses} sign-ups, valid until ${date(r.expires)}.`);
+} else if (cmd === "board") {
+  const r = await call("/admin/board");
+  for (const p of r.players) console.log(`${p.pseudo.padEnd(20)} ${String(p.balance).padStart(9)}  ${p.rank}  best win ${p.biggest_win}`);
 } else if (cmd === "players") {
   for (const p of await call("/admin/players")) {
     console.log(`${p.id}  ${p.pseudo.padEnd(20)} ${p.disabled ? "revoked" : "active "}  since ${date(p.created)}  AI ${p.hook ? "connected" : "no"}`);

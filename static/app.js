@@ -958,8 +958,8 @@ function renderPane() {
   } else {
     el.innerHTML = `<ol class="ranks">${SHOP.ranks.map((r, i) => `
       <li class="${i === W.rank.index ? "current" : i < W.rank.index ? "past" : ""}"><span class="rk">${r.name}</span>
-        <span class="muted">${i ? fmt(r.at) + " wagered" : "Start"}</span><span>AI +${r.claude_bonus}%</span>
-        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} more to wager for ${W.rank.next}</span></div>` : ""}</li>`).join("")}</ol>`;
+        <span class="muted">${i ? fmt(r.at) + (SHOP.rank_basis === "earned" ? " AI points" : " wagered") : "Start"}</span><span>AI +${r.claude_bonus}%</span>
+        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} ${SHOP.rank_basis === "earned" ? "more AI points" : "more to wager"} for ${W.rank.next}</span></div>` : ""}</li>`).join("")}</ol>`;
   }
 }
 
