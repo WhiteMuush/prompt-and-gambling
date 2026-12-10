@@ -541,21 +541,21 @@ body.gated>:not(.gate):not(script){display:none!important}
 #crash-auto{min-height:44px}
 
 /* weekly pot page: the big draw of the week */
-.pot-page{display:flex;flex-direction:column;align-items:center;gap:20px}
-.pot-put{display:flex;gap:12px;width:100%;max-width:360px}
-.pot-put input{flex:1;width:0;min-height:44px;background:transparent;border:0;border-bottom:1px solid var(--fg);padding:6px;color:var(--fg);font:400 24px "DM Serif Display",serif;text-align:center;-moz-appearance:textfield}
-.pot-wheel{position:relative;width:min(50vh,440px);aspect-ratio:1}
+.pot-page{display:flex;flex-direction:column;align-items:center;gap:36px}
+.pot-put{display:flex;gap:12px;width:100%;max-width:300px}
+.pot-put input{flex:1;width:0;min-height:44px;background:transparent;border:0;border-bottom:1px solid var(--fg);padding:6px;color:var(--fg);font:400 20px "DM Serif Display",serif;text-align:center;-moz-appearance:textfield}
+.pot-wheel{position:relative;width:min(38vh,320px);aspect-ratio:1}
 .pot-spin{width:100%;height:100%;animation:pot-idle 120s linear infinite}
 .pot-spin svg{width:100%;height:100%;transform:rotate(-90deg)}
 @keyframes pot-idle{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.pot-spin{animation:none}}
-.pot-pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid var(--fg);z-index:1}
+.pot-pointer{position:absolute;left:50%;top:-4px;transform:translateX(-50%);width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:18px solid var(--fg);z-index:1}
 .pot-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
 .pot-center .label{justify-content:center}
-.pot-total{font:800 clamp(56px,11vh,104px)/1 "Thunder","Anton",sans-serif;font-variant-numeric:tabular-nums;color:var(--hl)}
-.pot-when{font:800 24px/1.1 "Thunder","Anton",sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:6px}
+.pot-total{font:800 clamp(40px,7vh,64px)/1 "Thunder","Anton",sans-serif;font-variant-numeric:tabular-nums;color:var(--hl)}
+.pot-when{font:800 17px/1.1 "Thunder","Anton",sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:6px}
 .pot-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;max-width:720px}
 .pot-legend li{display:flex;align-items:center;gap:8px;font-size:13px}
 .pot-legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
 .pot-legend li.me b{text-decoration:underline}
-@media (max-width:900px){.pot-wheel{width:min(40vh,320px)}.pot-when{font-size:20px}}
+@media (max-width:900px){.pot-page{gap:24px}.pot-wheel{width:min(34vh,260px)}}

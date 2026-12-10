@@ -1073,10 +1073,10 @@ setInterval(tick, 1000);
 function drawWheel(pot) {
   const r = 80, C = 2 * Math.PI * r;
   let at = 0;
-  $("#pot-wheel").innerHTML = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="var(--line)" stroke-width="34"/>` +
+  $("#pot-wheel").innerHTML = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="var(--line)" stroke-width="22"/>` +
     pot.entries.map((e, i) => {
       const len = e.amount / pot.total * C;
-      const arc = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="${SLICE[i % SLICE.length]}" stroke-width="34"
+      const arc = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="${SLICE[i % SLICE.length]}" stroke-width="22"
         stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-at}"><title>${esc(e.pseudo)}</title></circle>`;
       at += len;
       return arc;
