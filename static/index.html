@@ -205,18 +205,19 @@
   </div>
 </div>
 <div class="gate hidden" id="gate">
-  <div class="gate-box">
-    <h1>Prompt <span>&amp; Gambling</span></h1>
-    <p class="gate-text"></p>
-    <form>
-      <label for="pseudo" class="label muted">Nickname</label>
-      <input id="pseudo" name="pseudo" required minlength="2" maxlength="20" spellcheck="false" autocomplete="username">
-      <label for="password" class="label muted">Password</label>
-      <input id="password" name="password" type="password" required minlength="8" maxlength="200">
-      <button class="primary" type="submit">Enter</button>
-    </form>
-    <p class="gate-error" role="alert"></p>
-    <p class="muted small">Play money only.</p>
+  <div class="gate-inner">
+    <h1 class="gate-title">Prompt <span>&amp;</span> Gambling</h1>
+    <div class="gate-box">
+      <p class="gate-text"></p>
+      <form>
+        <label for="pseudo" class="gate-label">Nickname</label>
+        <input id="pseudo" name="pseudo" required minlength="2" maxlength="20" spellcheck="false" autocomplete="username" placeholder="Your nickname">
+        <label for="password" class="gate-label">Password</label>
+        <input id="password" name="password" type="password" required minlength="8" maxlength="200" placeholder="Your password">
+        <button class="primary" type="submit">Enter</button>
+      </form>
+      <p class="gate-error" role="alert"></p>
+    </div>
   </div>
 </div>
 <script src="gate.js"></script>
