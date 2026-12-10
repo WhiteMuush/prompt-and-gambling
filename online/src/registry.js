@@ -81,7 +81,12 @@ export class Registry extends DurableObject {
 
   // the Worker checks the password (PBKDF2), the registry only counts failures
   // the lock is per player AND per address: someone guessing from elsewhere never locks the owner out
-  credentials(pseudo, ip) {
+  // a curse target must be a real, active player: getByName would create an empty one otherwise
+  isPlayer(playerId) {
+    return this.sql.exec("SELECT 1 FROM players WHERE id = ? AND disabled = 0", playerId).toArray().length > 0;
+  }
+
+    credentials(pseudo, ip) {
     const row = this.sql.exec("SELECT id, pseudo, pass FROM players WHERE pseudo = ? AND disabled = 0", pseudo).toArray()[0];
     if (!row) return null;
     const f = this.sql.exec("SELECT locked_until FROM login_fails WHERE k = ?", `${row.id}|${ip}`).toArray()[0];

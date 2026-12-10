@@ -158,9 +158,9 @@ class House(unittest.TestCase):
             call(S.shop_buy, {"id": "theme:tapis"})
 
     def test_cosmetic_not_bought_twice(self):
-        call(S.shop_buy, {"id": "theme:nuit"})
+        call(S.shop_buy, {"id": "back:noir"})
         with self.assertRaises(S.BetError):
-            call(S.shop_buy, {"id": "theme:nuit"})
+            call(S.shop_buy, {"id": "back:noir"})
 
     def test_exclusive_not_for_sale(self):
         with self.assertRaises(S.BetError):

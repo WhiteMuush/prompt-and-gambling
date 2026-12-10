@@ -64,6 +64,7 @@ export function defaultWallet() {
     owned: ["theme:papier", "back:bordeaux"],
     equipped: { theme: "papier", back: "bordeaux" },
     boosts: { free_spins: 0, lucky: 0, insurance: 0, claude_x2_until: 0 },
+    curses: { jinx: 0, freeze_until: 0, cloud_until: 0 },
     free_chests: { maison: 0, noir: 0 },
     jackpot: JACKPOT_SEED,
     missions: { date: "", list: [], bonus_claimed: false },
@@ -82,6 +83,15 @@ export function startWallet() {
 export function normalize(w) {
   const d = defaultWallet();
   for (const k of Object.keys(d)) if (!(k in w)) w[k] = d[k];
+  for (const k of ["boosts", "curses"]) for (const [kk, v] of Object.entries(d[k])) if (!(kk in w[k])) w[k][kk] = v;
+  // Lounge and Night became the free light and dark modes: whoever bought them gets the price back
+  for (const [id, price, name] of [["theme:nuit", 3000, "Night"], ["theme:bordeaux", 20000, "Lounge"]]) {
+    if (!w.owned.includes(id)) continue;
+    w.owned = w.owned.filter(i => i !== id);
+    w.balance += price;
+    addEvent(w, price, `${name} theme refunded: it is free now`, "shop");
+  }
+  if (["nuit", "bordeaux"].includes(w.equipped.theme)) w.equipped.theme = "papier";
   return w;
 }
 
@@ -187,6 +197,7 @@ export function earn(w, event) {
     if (deps.now() - (w.ai_last[event] || 0) < gap) return gained;
     w.ai_last[event] = deps.now();
     amount = floor(amount * (100 + rank.claude_bonus) / 100);
+    if (w.curses.freeze_until > deps.now()) return gained;
     if (w.boosts.claude_x2_until > deps.now()) {
       amount *= 2;
       label += ", doubled";
@@ -255,6 +266,11 @@ export function playSlots(w, body) {
     payout += jackpot;
     w.jackpot = w.jackpot - jackpot > JACKPOT_SEED ? w.jackpot - jackpot : JACKPOT_SEED;
     label = "JACKPOT";
+  }
+  if (mult > 1 && w.curses.jinx > 0) {
+    w.curses.jinx -= 1;
+    payout = floor(payout / 2);
+    label += ", halved by the black cat";
   }
   let lucky = false;
   if (mult > 1 && b.lucky > 0 && !free) {
@@ -645,14 +661,22 @@ export const CATALOG = [
   { id: "lucky", cat: "boost", name: "Lucky charm", desc: "Your next paid slots win is doubled, up to +600.", price: 900, rank: 0 },
   { id: "insurance", cat: "boost", name: "Insurance", desc: "Your next lost roulette spin gives back half the bet, up to 500.", price: 700, rank: 0 },
   { id: "claude2", cat: "boost", name: "Claude ×2", desc: "Your AI earnings double for one hour.", price: 1500, rank: 1 },
-  { id: "theme:papier", cat: "theme", name: "Paper", desc: "The House beige.", price: 0, rank: 0 },
-  { id: "theme:nuit", cat: "theme", name: "Night", desc: "The lights go down.", price: 3000, rank: 0 },
+  { id: "free50", cat: "boost", name: "Fifty free spins", desc: "Fifty 25-token spins on the slots.", price: 2800, rank: 1 },
+  { id: "curse:jinx", cat: "curse", name: "Black cat", desc: "Their next 5 slots wins are halved.", price: 6000, rank: 0, online: true },
+  { id: "curse:cloud", cat: "curse", name: "Rain cloud", desc: "Rain over their screen for an hour.", price: 5000, rank: 0, online: true },
+  { id: "curse:freeze", cat: "curse", name: "Freeze", desc: "Their AI earns nothing for an hour.", price: 10000, rank: 1, online: true },
+  { id: "curse:pickpocket", cat: "curse", name: "Pickpocket", desc: "Steal 10% of their tokens, up to 5,000.", price: 15000, rank: 2, online: true },
+  { id: "theme:papier", cat: "theme", name: "Classic", desc: "Light or dark, your choice.", price: 0, rank: 0 },
+  { id: "theme:minuit", cat: "theme", name: "Midnight", desc: "", price: 5000, rank: 0 },
   { id: "theme:tapis", cat: "theme", name: "Felt", desc: "The green of the private tables.", price: 8000, rank: 1 },
-  { id: "theme:bordeaux", cat: "theme", name: "Lounge", desc: "The insiders' burgundy lounge.", price: 20000, rank: 2 },
+  { id: "theme:cuivre", cat: "theme", name: "Copper", desc: "", price: 12000, rank: 1 },
+  { id: "theme:velours", cat: "theme", name: "Velvet", desc: "", price: 25000, rank: 2 },
   { id: "theme:or", cat: "theme", name: "Gold", desc: "Only in chests.", price: null, rank: 0 },
-  { id: "back:bordeaux", cat: "back", name: "Burgundy", desc: "The house back.", price: 0, rank: 0 },
+  { id: "back:bordeaux", cat: "back", name: "House", desc: "Follows the theme.", price: 0, rank: 0 },
   { id: "back:noir", cat: "back", name: "Black", desc: "Sober, almost threatening.", price: 1500, rank: 0 },
   { id: "back:rayures", cat: "back", name: "Stripes", desc: "Red dealer stripes.", price: 2500, rank: 0 },
+  { id: "back:damier", cat: "back", name: "Checkers", desc: "", price: 3000, rank: 0 },
+  { id: "back:neon", cat: "back", name: "Neon", desc: "", price: 6000, rank: 1 },
   { id: "back:etoile", cat: "back", name: "Spark", desc: "The jackpot spark on the back of every card.", price: 5000, rank: 2 },
   { id: "back:or", cat: "back", name: "Gold", desc: "Not in the shop. Only in chests.", price: null, rank: 0 },
 ];
@@ -677,7 +701,8 @@ function rewardLabel(kind, value, item = null) {
   if (kind === "exclusive" && !item) return "Gold exclusive";
   if (kind === "cosmetic" && !item) return "Collectible";
   if ((kind === "cosmetic" || kind === "exclusive") && item) return `${item.cat === "theme" ? "Theme" : "Card back"} ${item.name}`;
-  const names = { free10: "Ten free spins", lucky: "Lucky charm", insurance: "Insurance", claude2: "Claude ×2" };
+  const names = { free10: "Ten free spins", lucky: "Lucky charm", insurance: "Insurance", claude2: "Claude ×2",
+    free50: "Fifty free spins" };
   return names[kind] + (value > 1 ? ` ×${value}` : "");
 }
 
@@ -685,6 +710,7 @@ function grant(w, kind, value) {
   const b = w.boosts;
   if (kind === "tokens") w.balance += value;
   else if (kind === "free10") b.free_spins += 10 * value;
+  else if (kind === "free50") b.free_spins += 50 * value;
   else if (kind === "lucky") b.lucky += value;
   else if (kind === "insurance") b.insurance += value;
   else if (kind === "claude2") b.claude_x2_until = Math.max(b.claude_x2_until, deps.now()) + 3600 * value;
@@ -692,7 +718,7 @@ function grant(w, kind, value) {
 
 function shopBuy(w, body) {
   const item = ITEMS[body.id];
-  if (!item || item.price === null || !Object.hasOwn(ITEMS, body.id)) throw new BetError("Item not found");
+  if (!item || item.price === null || !Object.hasOwn(ITEMS, body.id) || item.cat === "curse") throw new BetError("Item not found");
   if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
   if (item.cat !== "boost" && w.owned.includes(item.id)) throw new BetError("Already in your collection");
   if (item.price > 0) stake(w, item.price, Infinity);
@@ -703,6 +729,34 @@ function shopBuy(w, body) {
   }
   addEvent(w, -item.price, `Purchase, ${item.name}`, "shop");
   return { ok: true, item: item.id };
+}
+
+/* ---- Curses: bought by one player, landed on another. The worker carries them between the two. ---- */
+export const CURSE_HOUR = 3600, JINX_WINS = 5, PICKPOCKET_PCT = 10, PICKPOCKET_MAX = 5000;
+
+// the caster pays first; the price is gone whatever the target had in store
+export function curseCast(w, id) {
+  const item = Object.hasOwn(ITEMS, id) ? ITEMS[id] : null;
+  if (!item || item.cat !== "curse") throw new BetError("Curse not found");
+  if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
+  stake(w, item.price, Infinity);
+  addEvent(w, -item.price, `Curse, ${item.name}`, "shop");
+  return item;
+}
+
+// what happens on the target: no way to dodge it
+export function curseReceive(w, id, from) {
+  const item = ITEMS[id], kind = id.split(":")[1], now = deps.now();
+  let stolen = 0;
+  if (kind === "jinx") w.curses.jinx += JINX_WINS;
+  else if (kind === "cloud") w.curses.cloud_until = Math.max(w.curses.cloud_until, now) + CURSE_HOUR;
+  else if (kind === "freeze") w.curses.freeze_until = Math.max(w.curses.freeze_until, now) + CURSE_HOUR;
+  else if (kind === "pickpocket") {
+    stolen = Math.min(PICKPOCKET_MAX, floor(Math.max(0, w.balance) * PICKPOCKET_PCT / 100));
+    w.balance -= stolen;
+  }
+  addEvent(w, -stolen, `${item.name} from ${from}`, "curse");
+  return { outcome: "hit", stolen };
 }
 
 function shopEquip(w, body) {
@@ -732,7 +786,7 @@ function shopChest(w, body) {
     else { rkind = "tokens"; value = 10000; }
   }
   if (rkind === "cosmetic") {
-    const missing = CATALOG.filter(i => i.cat !== "boost" && i.price && !w.owned.includes(i.id)).map(i => i.id);
+    const missing = CATALOG.filter(i => (i.cat === "theme" || i.cat === "back") && i.price && !w.owned.includes(i.id)).map(i => i.id);
     if (missing.length) item = ITEMS[rng.choice(missing)];
     else { rkind = "tokens"; value = 3000; rarity = "rare"; }
   }
@@ -780,6 +834,8 @@ export function publicWallet(w, since = 0) {
   return {
     ...Object.fromEntries(pick.map(k => [k, w[k]])),
     events: w.events.filter(e => e.id > since && (e.source || "claude") === "claude").slice(-15),
+    curse_events: w.events.filter(e => e.id > since && e.source === "curse").slice(-5),
+    curses: w.curses,
     last_event: w.event_seq,
     rank: rankOf(w),
     missions,

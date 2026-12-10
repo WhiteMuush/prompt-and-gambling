@@ -147,6 +147,50 @@ export class Player extends DurableObject {
     }
   }
 
+  // a curse bought here and thrown at another player; the price is taken before it flies
+  async curseCast(id, targetId) {
+    if (this.limited()) return { status: 429, body: { error: "Too many requests, slow down a little" } };
+    const me = this.get("profile");
+    if (!me || targetId === me.id) return { status: 400, body: { error: "Pick another player" } };
+    const w = this.load(), before = w.balance;
+    let item;
+    try { item = C.curseCast(w, id); } catch (e) {
+      if (e instanceof C.BetError) return { status: 400, body: { error: e.message } };
+      throw e;
+    }
+    this.save(w, "curse", before);
+    this.publish(w, null);
+    let r;
+    try {
+      r = await this.env.PLAYER.getByName(targetId).curseReceive(id, me.pseudo);
+    } catch (e) {
+      const back = this.load(), b2 = back.balance;
+      back.balance += item.price;
+      C.addEvent(back, item.price, `Curse refunded, ${item.name}`, "shop");
+      this.save(back, "curse refund", b2);
+      this.publish(back, null);
+      throw e;
+    }
+    if (r.stolen) this.curseLoot(r.stolen, r.target);
+    return { status: 200, body: { outcome: r.outcome, stolen: r.stolen || 0, balance: this.load().balance } };
+  }
+
+  curseReceive(id, from) {
+    const w = this.load(), before = w.balance;
+    const r = C.curseReceive(w, id, from);
+    this.save(w, "cursed", before);
+    this.publish(w, null);
+    return { ...r, target: this.get("profile")?.pseudo || "someone" };
+  }
+
+  curseLoot(amount, from) {
+    const w = this.load(), before = w.balance;
+    w.balance += amount;
+    C.addEvent(w, amount, `Pickpocketed ${from}`, "shop");
+    this.save(w, "loot", before);
+    this.publish(w, null);
+  }
+
   potWin(amount) {
     const w = this.load(), before = w.balance;
     w.balance += amount;

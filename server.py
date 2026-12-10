@@ -505,16 +505,20 @@ CATALOG = [
     {"id": "lucky", "cat": "boost", "name": "Lucky charm", "desc": "Your next real slots win is doubled.", "price": 900, "rank": 0},
     {"id": "insurance", "cat": "boost", "name": "Insurance", "desc": "Your next lost roulette spin gives back half the bet.", "price": 700, "rank": 0},
     {"id": "claude2", "cat": "boost", "name": "Claude ×2", "desc": "Your Claude Code earnings double for one hour.", "price": 1500, "rank": 1},
+    {"id": "free50", "cat": "boost", "name": "Fifty free spins", "desc": "Fifty 25-token spins on the slots.", "price": 2800, "rank": 1},
     # themes: they only change colors
-    {"id": "theme:papier", "cat": "theme", "name": "Paper", "desc": "The House beige.", "price": 0, "rank": 0},
-    {"id": "theme:nuit", "cat": "theme", "name": "Night", "desc": "The lights go down.", "price": 3000, "rank": 0},
+    {"id": "theme:papier", "cat": "theme", "name": "Classic", "desc": "Light or dark, your choice.", "price": 0, "rank": 0},
+    {"id": "theme:minuit", "cat": "theme", "name": "Midnight", "desc": "", "price": 5000, "rank": 0},
     {"id": "theme:tapis", "cat": "theme", "name": "Felt", "desc": "The green of the private tables.", "price": 8000, "rank": 1},
-    {"id": "theme:bordeaux", "cat": "theme", "name": "Lounge", "desc": "The insiders' burgundy lounge.", "price": 20000, "rank": 2},
+    {"id": "theme:cuivre", "cat": "theme", "name": "Copper", "desc": "", "price": 12000, "rank": 1},
+    {"id": "theme:velours", "cat": "theme", "name": "Velvet", "desc": "", "price": 25000, "rank": 2},
     {"id": "theme:or", "cat": "theme", "name": "Gold", "desc": "Only in chests.", "price": None, "rank": 0},
     # card backs
-    {"id": "back:bordeaux", "cat": "back", "name": "Burgundy", "desc": "The house back.", "price": 0, "rank": 0},
+    {"id": "back:bordeaux", "cat": "back", "name": "House", "desc": "Follows the theme.", "price": 0, "rank": 0},
     {"id": "back:noir", "cat": "back", "name": "Black", "desc": "Sober, almost threatening.", "price": 1500, "rank": 0},
     {"id": "back:rayures", "cat": "back", "name": "Stripes", "desc": "Red dealer stripes.", "price": 2500, "rank": 0},
+    {"id": "back:damier", "cat": "back", "name": "Checkers", "desc": "", "price": 3000, "rank": 0},
+    {"id": "back:neon", "cat": "back", "name": "Neon", "desc": "", "price": 6000, "rank": 1},
     {"id": "back:etoile", "cat": "back", "name": "Spark", "desc": "The jackpot spark on the back of every card.", "price": 5000, "rank": 2},
     {"id": "back:or", "cat": "back", "name": "Gold", "desc": "Not in the shop. Only in chests.", "price": None, "rank": 0},
 ]
@@ -541,7 +545,7 @@ def reward_label(kind, value, item=None):
         return "Collectible"
     if kind in ("cosmetic", "exclusive") and item:
         return f"{'Theme' if item['cat'] == 'theme' else 'Card back'} {item['name']}"
-    names = {"free10": "Ten free spins", "lucky": "Lucky charm", "insurance": "Insurance", "claude2": "Claude ×2"}
+    names = {"free10": "Ten free spins", "lucky": "Lucky charm", "insurance": "Insurance", "claude2": "Claude ×2", "free50": "Fifty free spins"}
     return names[kind] + (f" ×{value}" if value > 1 else "")
 
 def grant(w, kind, value):
@@ -550,6 +554,8 @@ def grant(w, kind, value):
         w["balance"] += value
     elif kind == "free10":
         b["free_spins"] += 10 * value
+    elif kind == "free50":
+        b["free_spins"] += 50 * value
     elif kind == "lucky":
         b["lucky"] += value
     elif kind == "insurance":

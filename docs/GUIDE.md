@@ -52,7 +52,8 @@ Online the pace is strict, and enforced by the server: +25 for a reply (at most 
 ## The House
 
 - Ranks by total amount bet: Visitor, Regular (5,000), Insider (25,000), Patron (100,000), Legend (500,000). Each new rank gives a Black chest.
-- Shop: free spins, lucky charm, roulette insurance, Claude ×2.
+- Shop: free spins (10 or 50), lucky charm, roulette insurance, Claude ×2.
+- Curses, online only, cast on another player from the leaderboard: Black cat (next 5 slots wins halved), Rain cloud (rain on their screen for an hour), Freeze (no AI earnings for an hour), Pickpocket (steal 10%, up to 5,000). Always pricier than what they can take, and nothing blocks them.
 - Chests: one free House chest every day, odds shown by rarity.
 - Daily missions: 4 drawn every morning, a free chest when all are claimed.
 - Themes and card backs: they only change colors.

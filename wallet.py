@@ -74,12 +74,24 @@ def wallet():
             w, raw = _default(), None
         for k, v in _default().items():
             w.setdefault(k, v)
+        _night_is_free(w)
         yield w
         out = json.dumps(w, ensure_ascii=False)
         if out != raw:
             tmp = WALLET.with_suffix(".tmp")
             tmp.write_text(out)
             os.replace(tmp, WALLET)
+
+def _night_is_free(w):
+    # Lounge and Night became the free light and dark modes: whoever bought them gets the price back
+    for iid, price, name in (("theme:nuit", 3000, "Night"), ("theme:bordeaux", 20000, "Lounge")):
+        if iid in w["owned"]:
+            w["owned"].remove(iid)
+            w["balance"] += price
+            add_event(w, price, f"{name} theme refunded: it is free now", "shop")
+    if w["equipped"].get("theme") in ("nuit", "bordeaux"):
+        w["equipped"]["theme"] = "papier"
+
 
 def add_event(w, amount, label, source="claude"):
     w["event_seq"] += 1

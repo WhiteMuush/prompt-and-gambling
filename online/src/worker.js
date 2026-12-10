@@ -253,7 +253,13 @@ async function handleApi(request, env, url) {
     if (!me.admin) return fail(403, "Only the organizer can invite");
     return json(await invite(env, url, body.label, false, body.group === true ? GROUP_SIZE : 1));
   }
-  if (path === "pot/deposit") {
+  if (path === "shop/curse") {
+    if (typeof body.target !== "string" || typeof body.id !== "string") return fail(400, "Invalid request");
+    if (!(await registry(env).isPlayer(body.target))) return fail(400, "Player not found");
+    const r = await p.curseCast(body.id, body.target);
+    return json(r.body, r.status);
+  }
+    if (path === "pot/deposit") {
     const r = await p.potDeposit(body.amount);
     return json(r.body, r.status);
   }

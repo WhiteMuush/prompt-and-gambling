@@ -1,10 +1,20 @@
 // Entry gate: online, a session (or an invite link) is required before the casino loads.
 // Locally, /api/me does not exist and the casino loads straight away.
-// Welcome screen, once per tab: the letters drop in, then the panel splits along its diagonal.
-(() => {
-  if (sessionStorage.getItem("intro") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  sessionStorage.setItem("intro", "1");
-  const lines = [["Welcome to", "w"], ["Prompt & Gambling", "pg"]];
+// Light or dark: the system setting, unless the player picked one. Applied here, before the first paint.
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+window.isDark = () => (localStorage.getItem("mode") || (darkQuery.matches ? "dark" : "light")) === "dark";
+window.applyTheme = (equipped = document.body.dataset.equipped || "papier") => {
+  document.body.dataset.equipped = equipped;
+  document.body.dataset.theme = equipped === "papier" ? (isDark() ? "nuit" : "bordeaux") : equipped;
+  document.dispatchEvent(new Event("themechange"));
+};
+applyTheme();
+darkQuery.addEventListener("change", () => { if (!localStorage.getItem("mode")) applyTheme(); });
+
+// Curtain: a burgundy panel, letters dropping in, then a split along the diagonal (the portfolio entrance).
+// close: the two halves first slide in from the corners and meet, onCovered runs once the screen is hidden.
+window.curtain = (lines, { close = false, onCovered, quick = false } = {}) => {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { onCovered?.(); return; }
   const half = () => {
     const h = document.createElement("div");
     h.className = "intro-half";
@@ -17,28 +27,47 @@
   intro.className = "intro";
   intro.setAttribute("aria-hidden", "true");
   const a = half(), b = half();
-  b.style.visibility = "hidden";
   intro.append(a, b);
   document.body.append(intro);
-  const STAGGER = 40, DROP = 900, HOLD = 450, SPLIT = 1100;
+  const STAGGER = quick ? 24 : 40, DROP = quick ? 600 : 900, HOLD = quick ? 500 : 450, SPLIT = quick ? 700 : 1100, SHUT = quick ? 450 : 550;
+  const ease = "cubic-bezier(.76,0,.24,1)";
+  const CLIP_A = "polygon(0 0, calc(100% + 2px) 0, 0 calc(100% + 2px))", CLIP_B = "polygon(100% 0, 100% 100%, 0 100%)";
   const letters = [...a.querySelectorAll("span")];
-  
-  letters.forEach((l, i) => l.animate([
+  // while the word holds, one unclipped half covers the screen: two clipped copies leave a faint seam
+  const hold = () => { a.style.clipPath = "none"; b.style.visibility = "hidden"; };
+  const drop = start => letters.forEach((l, i) => l.animate([
     { transform: "translateY(-140%)", opacity: 0 },
     { transform: "translateY(10%)", opacity: 1, offset: .55 },
     { transform: "translateY(-4%)", offset: .78 },
     { transform: "translateY(0)", opacity: 1 },
-  ], { duration: DROP, delay: i * STAGGER, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
+  ], { duration: DROP, delay: start + i * STAGGER, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
+  let start = 0;
+  if (close) {
+    a.style.clipPath = CLIP_A; b.style.clipPath = CLIP_B;
+    // the word only shows once the curtain is shut
+    a.style.visibility = b.style.visibility = "visible";
+    intro.querySelectorAll("p").forEach(p => { p.style.visibility = "hidden"; });
+    a.animate([{ transform: "translate(-100%,-100%)" }, { transform: "none" }], { duration: SHUT, easing: ease });
+    b.animate([{ transform: "translate(100%,100%)" }, { transform: "none" }], { duration: SHUT, easing: ease }).onfinish = () => {
+      hold(); onCovered?.();
+      intro.querySelectorAll("p").forEach(p => { p.style.visibility = ""; });
+    };
+    start = SHUT;
+  } else hold();
+  drop(start);
   setTimeout(() => {
-    a.style.clipPath = "polygon(0 0, calc(100% + 2px) 0, 0 calc(100% + 2px))";
-    b.style.clipPath = "polygon(100% 0, 100% 100%, 0 100%)";
-    b.style.visibility = "visible";
-    const ease = "cubic-bezier(.76,0,.24,1)";
+    a.style.clipPath = CLIP_A; b.style.clipPath = CLIP_B; b.style.visibility = "visible";
     a.animate([{ transform: "none" }, { transform: "translate(-100%,-100%)" }], { duration: SPLIT, easing: ease, fill: "forwards" });
     b.animate([{ transform: "none" }, { transform: "translate(100%,100%)" }], { duration: SPLIT, easing: ease, fill: "forwards" })
       .onfinish = () => intro.remove();
-  }, (letters.length - 1) * STAGGER + DROP + HOLD);
-})();
+  }, start + (letters.length - 1) * STAGGER + DROP + HOLD);
+};
+
+// Welcome screen, once per tab
+if (!sessionStorage.getItem("intro")) {
+  sessionStorage.setItem("intro", "1");
+  curtain([["Welcome to", "w"], ["Prompt & Gambling", "pg"]]);
+}
 
 (async () => {
   const gate = document.getElementById("gate");
@@ -76,8 +105,8 @@
     return;
   }
   // sign up with an invite, otherwise sign in
-  text.textContent = join ? "Pick a nickname and a password. You will use them to come back, from any device."
-    : "Sign in. No account yet? You need an invite link.";
+  text.textContent = join ? "Pick a nickname and a password."
+    : "";
   form.password.autocomplete = join ? "new-password" : "current-password";
   form.pseudo.focus();
   form.onsubmit = async e => {

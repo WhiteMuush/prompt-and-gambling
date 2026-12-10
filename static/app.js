@@ -5,7 +5,7 @@ const sleep = ms => new Promise(r => setTimeout(r, REDUCE ? 0 : ms));
 const fmt = n => n.toLocaleString("en-US");
 const easeOut = (t, p = 3) => 1 - (1 - t) ** p;
 
-let balance = 0, shown = 0, lastEvent = null, busy = false, W = null, SHOP = null;
+let balance = null, shown = 0, lastEvent = null, busy = false, W = null, SHOP = null;
 const ONLINE = !!window.CASINO?.online, ME = window.CASINO?.me || null;
 const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 if (ONLINE) $$("[data-online]").forEach(el => el.classList.remove("hidden"));
@@ -42,9 +42,27 @@ const sfx = (() => {
   };
 })();
 const soundBtn = document.getElementById("sound");
-const paintSound = () => { soundBtn.setAttribute("aria-pressed", sfx.on); soundBtn.textContent = sfx.on ? "Sound" : "Muted"; };
+const SPEAKER = `<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>`;
+const paintSound = () => {
+  soundBtn.setAttribute("aria-pressed", sfx.on);
+  soundBtn.setAttribute("aria-label", sfx.on ? "Sound on, mute" : "Sound off, unmute");
+  soundBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SPEAKER}${sfx.on ? `<path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>` : `<path d="M16 9.5l5 5M21 9.5l-5 5"/>`}</svg>`;
+};
 paintSound();
 soundBtn.onclick = () => { sfx.toggle(); paintSound(); };
+const modeBtn = document.getElementById("mode");
+const SUN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>`;
+const MOON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>`;
+const paintMode = () => {
+  const dark = isDark();
+  modeBtn.innerHTML = dark ? MOON : SUN;
+  modeBtn.setAttribute("aria-label", dark ? "Dark mode, switch to light" : "Light mode, switch to dark");
+  modeBtn.hidden = document.body.dataset.equipped !== "papier";
+  placeRules();
+};
+modeBtn.onclick = () => { localStorage.setItem("mode", isDark() ? "light" : "dark"); applyTheme(); };
+document.addEventListener("themechange", paintMode);
+paintMode();
 
 async function api(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -93,6 +111,7 @@ async function poll() {
     const w = await api(`/api/wallet?since=${lastEvent ?? 0}`);
     const gained = w.events.reduce((a, e) => a + e.amount, 0);
     if (lastEvent !== null && gained > 0) toast(`<b>+${fmt(gained)}</b> ${ONLINE ? "thanks to your AI" : "Claude Code"}`);
+    if (lastEvent !== null) for (const c of w.curse_events || []) toast(`<b>Cursed</b> ${esc(c.label)}${c.amount ? ` <b>${fmt(c.amount)}</b>` : ""}`, true);
     lastEvent = w.last_event;
     if (!busy && w.balance !== balance) setBalance(w.balance);
     applyWallet(w);
@@ -148,14 +167,21 @@ function betbox(name, def) {
 function setTitle(text) {
   $("#title").innerHTML = [...text].map((c, i) => `<span style="animation-delay:${i * 35}ms">${c === " " ? "&nbsp;" : c}</span>`).join("");
 }
-$$(".tab[data-game]").forEach(b => b.onclick = () => {
+$$(".tab[data-game]").forEach(b => b.onclick = e => {
   if (typeof autoOn !== "undefined" && autoOn) setAuto(false);
   if (busy && !(typeof CG !== "undefined" && CG)) return;
-  $$(".tab[data-game]").forEach(t => { t.classList.toggle("active", t === b); t.setAttribute("aria-pressed", t === b); });
-  $$(".game").forEach(g => g.classList.toggle("active", g.id === b.dataset.game));
-  setTitle($("#" + b.dataset.game).dataset.title);
-  rulesFor(b.dataset.game);
-  history.replaceState(null, "", "#" + b.dataset.game);
+  const go = () => {
+    $$(".tab[data-game]").forEach(t => { t.classList.toggle("active", t === b); t.setAttribute("aria-pressed", t === b); });
+    $$(".game").forEach(g => g.classList.toggle("active", g.id === b.dataset.game));
+    setTitle($("#" + b.dataset.game).dataset.title);
+    rulesFor(b.dataset.game);
+    history.replaceState(null, "", "#" + b.dataset.game);
+  };
+  // going in or out of the House happens behind a curtain, like the entrance of the site
+  const leaving = $("#maison").classList.contains("active") && b.dataset.game !== "maison";
+  const entering = b.dataset.game === "maison" && !b.classList.contains("active");
+  if (e?.isTrusted && (entering || leaving)) curtain(entering ? [["The House", "pg"]] : [["Welcome to", "w"], ["Prompt & Gambling", "pg"]], { close: true, quick: true, onCovered: go });
+  else go();
 });
 setTitle("Slots");
 
@@ -183,7 +209,31 @@ const RULES = {
 RULES.pot = ["The big draw of the week. Add credits until Friday 15:00 (Paris), 10 to 5,000 at a time.",
   "Friday at 16:00 (Paris), one player is drawn and takes the whole pot.",
   "Your chance is your share of the pot. Deposits are final."];
-const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; };
+const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; placeRules(); };
+// keep the Rules pill glued to the left of the nav bar, whatever its width (above it on a phone)
+function placeRules() {
+  const nav = $("nav"), btn = $("#rules-btn"), mode = $("#mode");
+  {
+    // sound then light/dark, to the right of the bar (above it on a phone)
+    const n = nav.getBoundingClientRect(), pills = [$("#sound"), mode].filter(b => !b.hidden);
+    const total = pills.reduce((a, b) => a + b.offsetWidth + 8, 4);
+    const side = n.right + total <= innerWidth - 8;
+    let x = side ? n.right + 12 : n.right - total + 12;
+    for (const b of pills) {
+      b.style.left = x + "px";
+      b.style.bottom = (side ? innerHeight - n.bottom + (n.height - b.offsetHeight) / 2 : innerHeight - n.top + 8) + "px";
+      x += b.offsetWidth + 8;
+    }
+  }
+  {
+    const r = nav.getBoundingClientRect(), w = btn.offsetWidth;
+    const beside = r.left - w - 12 >= 8;
+    btn.style.left = (beside ? r.left - w - 12 : r.left) + "px";
+    btn.style.bottom = (beside ? innerHeight - r.bottom + (r.height - btn.offsetHeight) / 2 : innerHeight - r.top + 8) + "px";
+  }
+}
+new ResizeObserver(placeRules).observe($("nav"));
+addEventListener("resize", placeRules);
 $("#rules").addEventListener("beforetoggle", e => {
   if (e.newState !== "open") return;
   const id = $(".game.active").id;
@@ -194,11 +244,10 @@ rulesFor("slots");
 (() => {
   const c = document.createElement("canvas"); c.width = c.height = 220;
   const ctx = c.getContext("2d"), img = ctx.createImageData(220, 220);
-  for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255 | 0; img.data.set([v, v, v, 25], i); }
+  for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255 | 0; img.data.set([v, v, v, 10], i); }
   ctx.putImageData(img, 0, 0);
   document.documentElement.style.setProperty("--grain", `url(${c.toDataURL()})`);
 })();
-
 function result(el, text, win) {
   el.textContent = text || " ";
   el.classList.toggle("win", !!win);
@@ -884,8 +933,9 @@ function claimable(w) {
 
 function applyWallet(w) {
   W = w;
-  document.body.dataset.theme = w.equipped.theme;
+  applyTheme(w.equipped.theme);
   document.body.dataset.back = w.equipped.back;
+  document.body.classList.toggle("rain", !!w.curses && w.curses.cloud_until > w.now);
   const r = w.rank;
   countTo($("#jackpot"), w.jackpot);
   if (!busy) paintLast(w.roulette_last);
@@ -924,21 +974,34 @@ function itemState(it) {
 function preview(it) {
   if (it.cat === "theme") return `<div class="swatch" data-theme-preview="${it.id.split(":")[1]}"><i></i><i></i><i></i></div>`;
   if (it.cat === "back") return `<div class="mini-back" data-back-preview="${it.id.split(":")[1]}"></div>`;
-  return `<div class="glyph">${{ free10: "10", lucky: "♣", insurance: "½", claude2: "×2" }[it.id]}</div>`;
+  return `<div class="glyph">${{ free10: "10", lucky: "♣", insurance: "½", claude2: "×2", free50: "50",
+    "curse:jinx": "13", "curse:cloud": "☁\uFE0E", "curse:freeze": "❄\uFE0E", "curse:pickpocket": "%" }[it.id]}</div>`;
 }
 
 function renderPane() {
   if (!W || !SHOP) return;
-  paneKey = JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0]);
+  paneKey = JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0, BOARD?.players.length]);
   $$(".sub").forEach(b => b.classList.toggle("active", b.dataset.pane === pane));
   const el = $("#pane");
   if (pane === "boutique" || pane === "collection" || pane === "themes") {
     shopCat = { boutique: "boost", collection: "back", themes: "theme" }[pane];
-    el.innerHTML = `<div class="items">${SHOP.catalog.filter(i => i.cat === shopCat).map(it => {
-        const [label, act, dis] = itemState(it);
-        return `<article class="item ${act}">${preview(it)}<h3>${it.name}</h3><p>${it.desc}</p>
-          <button class="${act === "buy" ? "primary" : "ghost"}" data-act="${act}" data-id="${it.id}" ${dis ? "disabled" : ""}>${label}</button></article>`;
-      }).join("")}</div>`;
+    const card = it => {
+      const [label, act, dis] = itemState(it);
+      return `<article class="item ${act}">${preview(it)}<h3>${it.name}</h3>${it.cat === "boost" || it.price === null ? `<p>${it.desc}</p>` : ""}
+        <button class="${act === "buy" ? "primary" : "ghost"}" data-act="${act}" data-id="${it.id}" ${dis ? "disabled" : ""}>${label}</button></article>`;
+    };
+    const curses = shopCat === "boost" ? SHOP.catalog.filter(i => i.cat === "curse") : [];
+    const rivals = (BOARD?.players || []).filter(p => !ME || p.id !== ME.id);
+    const curseCard = it => {
+      const locked = W.rank.index < it.rank;
+      return `<article class="item curse">${preview(it)}<h3>${it.name}</h3><p>${it.desc}</p>
+        <select class="target" aria-label="Target of ${it.name}" ${locked || !rivals.length ? "disabled" : ""}>
+          <option value="">${rivals.length ? "Pick a player" : "No one to curse yet"}</option>
+          ${rivals.map(p => `<option value="${esc(p.id)}">${esc(p.pseudo)}</option>`).join("")}</select>
+        <button class="primary" data-act="curse" data-id="${it.id}" ${locked || it.price > W.balance || !rivals.length ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[it.rank].name}` : `${fmt(it.price)} chips`}</button></article>`;
+    };
+    el.innerHTML = `<div class="items">${SHOP.catalog.filter(i => i.cat === shopCat).map(card).join("")}</div>`
+      + (curses.length ? `<h3 class="shop-group">Curses</h3><div class="items">${curses.map(curseCard).join("")}</div>` : "");
   } else if (pane === "coffres") {
     el.innerHTML = `<div class="chests">${Object.entries(SHOP.chests).map(([k, c]) => {
       const free = W.free_chests[k] || 0, locked = W.rank.index < c.rank && !free;
@@ -948,7 +1011,7 @@ function renderPane() {
     }).join("")}</div>`;
   } else if (pane === "missions") {
     const all = W.missions.every(m => m.claimed);
-    el.innerHTML = `${ONLINE ? `<p class="muted small">Game missions only count bets of 25 or more.</p>` : ""}<ul class="missions">${W.missions.map(m => {
+    el.innerHTML = `<ul class="missions">${W.missions.map(m => {
       const done = m.progress >= m.target;
       return `<li class="${m.claimed ? "claimed" : done ? "done" : ""}"><div><b>${m.label}</b><div class="bar"><i style="width:${Math.min(100, m.progress / m.target * 100)}%"></i></div></div>
         <span class="muted">${fmt(m.progress)} / ${fmt(m.target)}</span>
@@ -966,8 +1029,35 @@ function renderPane() {
   }
 }
 
-$$(".sub").forEach(b => b.onclick = () => { pane = b.dataset.pane; renderPane(); });
-document.querySelector('.tab[data-game="maison"]').addEventListener("click", () => renderPane());
+/* House: a pause-menu list on the left, a live preview of the selected entry on the right.
+   Arrows move the cursor, Enter goes into the preview, Escape comes back to the list. */
+const subs = () => $$(".sub").filter(b => !b.classList.contains("hidden"));
+function selectSub(b, sound = true) {
+  if (!b || b.classList.contains("sel")) return;
+  $$(".sub").forEach(s => s.classList.toggle("sel", s === b));
+  pane = b.dataset.pane;
+  renderPane();
+  if (sound) sfx.tick();
+}
+const enterPane = () => $("#pane").querySelector("button:not(:disabled), input, a[href]")?.focus();
+$$(".sub").forEach(b => {
+  b.setAttribute("role", "menuitem");
+  b.onclick = () => { selectSub(b); enterPane(); };
+  b.onmouseenter = () => selectSub(b);
+  b.onfocus = () => selectSub(b);
+});
+document.addEventListener("keydown", e => {
+  if (!$("#maison").classList.contains("active") || $("#opening:not(.hidden)") || document.querySelector(":popover-open")) return;
+  if (e.key === "Escape" && $("#pane").contains(e.target)) { e.preventDefault(); $(".sub.sel")?.focus(); return; }
+  if (!e.target.classList?.contains("sub") || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+  e.preventDefault();
+  const list = subs(), i = list.findIndex(b => b.classList.contains("sel"));
+  list[(i + (e.key === "ArrowDown" ? 1 : -1) + list.length) % list.length].focus();
+});
+document.querySelector('.tab[data-game="maison"]').addEventListener("click", () => {
+  $$(".sub").forEach(s => s.classList.toggle("sel", s.dataset.pane === pane));
+  renderPane();
+});
 
 $("#pane").addEventListener("click", async e => {
   const t = e.target.closest("button");
@@ -980,6 +1070,15 @@ $("#pane").addEventListener("click", async e => {
       setBalance(r.balance);
       toast(`<b>${it.name}</b> ${it.cat === "boost" ? "activated" : "added to your collection"}`);
       if (!REDUCE) celebrate(0, 0, it.name);
+    } else if (t.dataset.act === "curse") {
+      const it = SHOP.catalog.find(i => i.id === t.dataset.id);
+      const sel = t.closest(".item").querySelector(".target");
+      if (!sel.value) return toast("<b>!</b> Pick a player first", true);
+      const who = esc(sel.selectedOptions[0].textContent);
+      const r = await api("/api/shop/curse", { id: it.id, target: sel.value });
+      setBalance(r.balance);
+      toast(`<b>${it.name}</b> on ${who}${r.stolen ? `, +${fmt(r.stolen)}` : ""}`);
+      sfx.tick();
     } else if (t.dataset.act === "equip") {
       await api("/api/shop/equip", { id: t.dataset.id });
     } else if (t.dataset.claim) {
@@ -1002,12 +1101,12 @@ function renderAccount(el) {
       <div class="row"><button class="ghost" data-acc="rename">Change nickname</button><button class="ghost" data-acc="logout">Sign out</button><button class="ghost danger" data-acc="delete">Delete my account</button></div></section>
     <section><h3>Plug in your AI</h3>
       ${setupCmd
-        ? `<p class="muted">Paste this command in a terminal, that's it.</p>${copyBox("acc-cmd", setupCmd)}<p class="muted small">Valid for 15 minutes, once. Linux or macOS, with Python 3.</p>`
-        : `<p class="muted">Claude Code or OpenCode. Only the event type reaches the casino, never your prompts or your code.</p><button class="primary" data-acc="setup">Plug in my AI</button>`}
+        ? `${copyBox("acc-cmd", setupCmd)}<p class="muted small">Paste it in a terminal. Valid 15 minutes.</p>`
+        : `<button class="primary" data-acc="setup">Plug in my AI</button>`}
     </section>
     ${ME.admin ? `<section><h3>Invite a colleague</h3>
       ${inviteUrl
-        ? `${copyBox("acc-inv", inviteUrl.url)}<p class="muted small">${inviteUrl.group ? "Share it with the team: up to 20 people can join with it, for 7 days." : "Send them this link. It works once, for 7 days."}</p><div class="row"><button class="ghost" data-acc="invite">Personal link</button><button class="ghost" data-acc="invite-group">Team link</button></div>`
+        ? `${copyBox("acc-inv", inviteUrl.url)}<div class="row"><button class="ghost" data-acc="invite">Personal link</button><button class="ghost" data-acc="invite-group">Team link</button></div>`
         : `<div class="row"><button class="primary" data-acc="invite">Personal link</button><button class="ghost" data-acc="invite-group">Team link (20 people)</button></div>`}
     </section>` : ""}
   </div>`;
@@ -1139,7 +1238,9 @@ $("#pot-form").addEventListener("submit", async e => {
 
 let lastFeed = null;
 
+let BOARD = null;
 function renderBoard(b) {
+  BOARD = b;
   $("#lboard").innerHTML = b.players.map((p, i) => `<li class="${ME && p.id === ME.id ? "me" : ""}">
     <span class="pos">${i + 1}</span><span class="who"><b>${esc(p.pseudo)}</b><span class="muted">${esc(p.rank)}</span></span>
     <span class="bal">${fmt(p.balance)}</span></li>`).join("");
@@ -1215,7 +1316,7 @@ async function openChest(kind) {
   busy = false;
   ($("#op-again").disabled ? $("#op-close") : $("#op-again")).focus();
 }
-$("#op-close").onclick = () => { $("#opening").classList.add("hidden"); renderPane(); $('.sub[data-pane="coffres"]').focus(); };
+$("#op-close").onclick = () => { $("#opening").classList.add("hidden"); renderPane(); $(".sub.sel")?.focus(); };
 $("#op-again").onclick = () => openChest(currentChest);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !busy) $("#op-close").click(); });
 

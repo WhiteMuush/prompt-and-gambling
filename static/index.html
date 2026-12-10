@@ -13,16 +13,16 @@
   <h1 id="title"></h1>
   <div class="rules" id="rules" popover></div>
   <div class="balance">
-    <span class="label muted">Balance</span>
-    <span id="balance" aria-live="off">…</span>
-    <button class="ghost rules-btn" id="rules-btn" popovertarget="rules">Rules</button>
+    <span id="balance" aria-live="off" aria-label="Balance">&nbsp;</span>
   </div>
 </section>
 
 <main>
   <section class="game active" id="slots" data-title="Slots">
+    <div class="machine">
     <div class="reels" aria-hidden="true"><div class="reel"></div><div class="reel"></div><div class="reel"></div></div>
     <p class="payline"><span class="pay-sym" aria-label="Three sparks">✻ ✻ ✻</span><span class="muted">jackpot</span><b id="jackpot">5,000</b></p>
+    </div>
     <p class="result" id="slots-result" aria-live="polite">&nbsp;</p>
     <div class="controls">
       <div class="betbox" data-bet="slots" role="group" aria-label="Bet"></div>
@@ -131,7 +131,7 @@
 
   <section class="game" id="maison" data-title="House">
     <div class="maison">
-      <div class="subnav" role="tablist">
+      <div class="subnav" role="menu" aria-label="The House">
         <button class="sub active" data-pane="boutique">Shop</button>
         <button class="sub" data-pane="coffres">Chests <i class="badge hidden" id="badge-coffres"></i></button>
         <button class="sub" data-pane="missions">Missions <i class="badge hidden" id="badge-missions"></i></button>
@@ -176,8 +176,10 @@
   <button class="tab hidden" data-game="pot" data-online aria-pressed="false">Big draw</button>
   <button class="tab hidden" data-game="classement" data-online aria-pressed="false">Leaderboard</button>
   <button class="tab" data-game="maison" aria-pressed="false">House <i class="badge hidden" id="badge-maison"></i></button>
-  <button class="tab sound" id="sound" aria-pressed="true" aria-label="Sound">Sound</button>
 </nav>
+<button class="ghost rules-btn" id="rules-btn" popovertarget="rules">Rules</button>
+<button class="ghost mode-btn" id="sound" aria-pressed="true"></button>
+<button class="ghost mode-btn" id="mode"></button>
 <div class="toasts" id="toasts" role="status"></div>
 <div class="fx" id="fx" aria-hidden="true"></div>
 <div class="opening hidden" id="opening" role="dialog" aria-modal="true" aria-label="Opening a chest">
@@ -201,7 +203,7 @@
       <button class="primary" type="submit">Enter</button>
     </form>
     <p class="gate-error" role="alert"></p>
-    <p class="muted small">Play money only: no real money, nothing to buy, nothing to cash out.</p>
+    <p class="muted small">Play money only.</p>
   </div>
 </div>
 <script src="gate.js"></script>

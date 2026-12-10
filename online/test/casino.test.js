@@ -108,8 +108,8 @@ describe("slots", () => {
   });
   test("shop prices above the maximum bet still work", () => {
     fresh({ balance: 100000, wagered_total: 0, ai_total: 25000 });
-    call("shop/buy", { id: "theme:bordeaux" });
-    assert.ok(w.owned.includes("theme:bordeaux"));
+    call("shop/buy", { id: "theme:tapis" });
+    assert.ok(w.owned.includes("theme:tapis"));
     call("shop/chest", { chest: "noir" });
     assert.equal(w.history.at(-1).bet, 6000);
   });
@@ -347,8 +347,8 @@ describe("house", () => {
     fails("shop/equip", { id: "back:noir" });
     fails("shop/chest", { chest: "noir" });
     fails("shop/chest", { chest: "toString" });
-    call("shop/buy", { id: "theme:nuit" });
-    fails("shop/buy", { id: "theme:nuit" });
+    call("shop/buy", { id: "back:noir" });
+    fails("shop/buy", { id: "back:noir" });
   });
   test("free chest costs nothing", () => {
     fresh({ balance: 0, free_chests: { maison: 1, noir: 0 } });
@@ -456,5 +456,67 @@ describe("weekly pot schedule", () => {
     assert.ok(!depositsOpen(Date.parse("2026-12-11T14:59:00Z"), draw));  // 15:59 Paris
     const after = Date.parse("2026-12-11T15:00:01Z");
     assert.ok(depositsOpen(after, nextDraw(after)));
+  });
+});
+
+describe("Lounge and Night become the free light and dark modes", () => {
+  test("Night owners are refunded once and moved back to Classic", () => {
+    const w = C.normalize({ ...C.defaultWallet(), balance: 100, owned: ["theme:papier", "back:bordeaux", "theme:nuit", "theme:bordeaux"], equipped: { theme: "bordeaux", back: "bordeaux" } });
+    assert.equal(w.balance, 23100);
+    assert.ok(!w.owned.includes("theme:bordeaux"));
+    assert.ok(!w.owned.includes("theme:nuit"));
+    assert.equal(w.equipped.theme, "papier");
+    assert.equal(C.normalize(w).balance, 23100);
+    assert.ok(!C.publicShop?.(w)?.catalog?.some(i => i.id === "theme:nuit"));
+  });
+});
+
+describe("curses and their counters", () => {
+  test("casting costs the price, and needs the rank and the tokens", () => {
+    fresh({ balance: 20000 });
+    C.curseCast(w, "curse:jinx");
+    assert.equal(w.balance, 14000);
+    assert.throws(() => C.curseCast(w, "curse:pickpocket"), BetError); // rank
+    fresh({ balance: 100 });
+    assert.throws(() => C.curseCast(w, "curse:jinx"), BetError);
+    assert.throws(() => C.curseCast(w, "free10"), BetError);
+  });
+  test("curses cannot be bought as a plain item", () => {
+    fresh({ balance: 20000 });
+    fails("shop/buy", { id: "curse:jinx" });
+  });
+  test("a curse always lands", () => {
+    fresh({ balance: 1000 });
+    assert.equal(C.curseReceive(w, "curse:jinx", "Bob").outcome, "hit");
+    assert.equal(w.curses.jinx, C.JINX_WINS);
+  });
+  test("pickpocket takes 10%, capped", () => {
+    fresh({ balance: 20000 });
+    assert.equal(C.curseReceive(w, "curse:pickpocket", "Bob").stolen, 2000);
+    fresh({ balance: 900000 });
+    assert.equal(C.curseReceive(w, "curse:pickpocket", "Bob").stolen, C.PICKPOCKET_MAX);
+    fresh({ balance: -50 });
+    assert.equal(C.curseReceive(w, "curse:pickpocket", "Bob").stolen, 0);
+  });
+  test("the black cat halves slots wins", () => {
+    fresh({ balance: 1000 });
+    w.curses.jinx = 1;
+    rng.weighted = () => "cherry";
+    const r = call("play/slots", { bet: 10 });
+    assert.equal(r.payout, 25);
+    assert.equal(w.curses.jinx, 0);
+  });
+  test("freeze stops AI earnings for an hour", () => {
+    fresh({ last_daily: C.today() });
+    C.curseReceive(w, "curse:freeze", "Bob");
+    assert.equal(C.earn(w, "Stop"), 0);
+    deps.now = () => original.now() + 3700;
+    assert.ok(C.earn(w, "Stop") > 0);
+  });
+  test("old wallets get the curse fields", () => {
+    const old = C.defaultWallet();
+    delete old.curses;
+    C.normalize(old);
+    assert.equal(old.curses.jinx, 0);
   });
 });
