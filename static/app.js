@@ -100,11 +100,11 @@ async function poll() {
 }
 
 /* ---------- Win effects ---------- */
-function celebrate(amount, level, text) {
+function celebrate(amount, level, text, extra = "") {
   if (REDUCE || level < 0) return;
   const fx = $("#fx");
   const big = document.createElement("div");
-  big.className = "big-win" + (text ? " text" : "") + (level >= 3 ? " jackpot" : "");
+  big.className = "big-win" + (text ? " text" : "") + (level >= 3 ? " jackpot" : "") + (extra ? " " + extra : "");
   big.textContent = text || (level >= 3 ? `JACKPOT +${fmt(amount)}` : `+${fmt(amount)}`);
   fx.append(big);
   big.animate([
@@ -180,7 +180,7 @@ const RULES = {
     "Cash out before the crash: you win your bet × the multiplier.",
     "Auto: the game cashes out for you at the multiplier you set."],
 };
-RULES.pot = ["Put points in the pot whenever you like, 10 to 5,000 at a time.",
+RULES.pot = ["The big draw of the week. Add credits whenever you like, 10 to 5,000 at a time.",
   "Friday at 16:00 (Paris), one player is drawn and takes the whole pot.",
   "Your chance is your share of the pot. Deposits are final."];
 const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; };
@@ -1066,27 +1066,58 @@ function tick() {
   if (!POT) return;
   const s = Math.max(0, Math.floor(POT.draw_at - Date.now() / 1000));
   const d = Math.floor(s / 86400), h = pad(Math.floor(s % 86400 / 3600)), m = pad(Math.floor(s % 3600 / 60));
-  $("#pot-when").textContent = `Friday 16:00, in ${d ? d + "d " : ""}${h}:${m}:${pad(s % 60)}`;
+  $("#pot-when").textContent = s ? `Draw in ${d ? d + "d " : ""}${h}:${m}:${pad(s % 60)}` : "Drawing…";
 }
 setInterval(tick, 1000);
 
-function renderPot(pot) {
-  if (!pot) return;
-  POT = pot;
-  $("#pot-total").textContent = fmt(pot.total);
+function drawWheel(pot) {
   const r = 80, C = 2 * Math.PI * r;
   let at = 0;
-  $("#pot-wheel").innerHTML = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="var(--line)" stroke-width="28"/>` +
+  $("#pot-wheel").innerHTML = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="var(--line)" stroke-width="34"/>` +
     pot.entries.map((e, i) => {
       const len = e.amount / pot.total * C;
-      const arc = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="${SLICE[i % SLICE.length]}" stroke-width="28"
+      const arc = `<circle cx="100" cy="100" r="${r}" fill="none" stroke="${SLICE[i % SLICE.length]}" stroke-width="34"
         stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-at}"><title>${esc(e.pseudo)}</title></circle>`;
       at += len;
       return arc;
     }).join("");
-  $("#pot-legend").innerHTML = pot.entries.map((e, i) => `<li class="${ME && e.id === ME.id ? "me" : ""}">
-    <i style="background:${SLICE[i % SLICE.length]}"></i><b>${esc(e.pseudo)}</b>${Math.round(e.amount * 100 / pot.total)}%</li>`).join("");
+  $("#pot-total").textContent = fmt(pot.total);
+  $("#pot-legend").innerHTML = pot.entries.length
+    ? pot.entries.map((e, i) => `<li class="${ME && e.id === ME.id ? "me" : ""}">
+      <i style="background:${SLICE[i % SLICE.length]}"></i><b>${esc(e.pseudo)}</b>${Math.round(e.amount * 100 / pot.total)}%</li>`).join("")
+    : pot.last ? `<li>Last winner: <b>${esc(pot.last.pseudo)}</b> took ${fmt(pot.last.amount)}</li>` : `<li class="muted">Nobody in yet. Be the first.</li>`;
+}
+
+// the live draw: the wheel spins and stops with the winner's slice under the pointer
+let spinning = false;
+function spinTo(before, last, after) {
+  const i = before.entries.findIndex(e => e.pseudo === last.pseudo);
+  if (i < 0 || REDUCE) { drawWheel(after); celebrate(last.amount, 3, `${last.pseudo} wins ${fmt(last.amount)}`, "pot"); return; }
+  spinning = true;
+  const start = before.entries.slice(0, i).reduce((a, e) => a + e.amount, 0);
+  const mid = (start + before.entries[i].amount / 2) / before.total * 360;
+  const el = $("#pot-spin");
+  el.style.animation = "none";
+  el.animate([{ transform: "rotate(0deg)" }, { transform: `rotate(${5 * 360 + 360 - mid}deg)` }],
+    { duration: 7000, easing: "cubic-bezier(.12,.8,.2,1)", fill: "forwards" }).onfinish = () => {
+    celebrate(last.amount, 3, `${last.pseudo} wins ${fmt(last.amount)}`, "pot");
+    setTimeout(() => {
+      el.getAnimations().forEach(a => a.cancel());
+      el.style.animation = "";
+      spinning = false;
+      drawWheel(POT);
+    }, 5000);
+  };
+}
+
+function renderPot(pot) {
+  if (!pot) return;
+  const before = POT;
+  POT = pot;
   tick();
+  const drawn = before && pot.last && before.entries.length && (!before.last || before.last.ts !== pot.last.ts);
+  if (drawn && $("#pot").classList.contains("active")) return spinTo(before, pot.last, pot);
+  if (!spinning) drawWheel(pot);
 }
 
 $("#pot-form").addEventListener("submit", async e => {
@@ -1096,6 +1127,7 @@ $("#pot-form").addEventListener("submit", async e => {
     const r = await api("/api/pot/deposit", { amount });
     renderPot(r.pot);
     $("#pot-amount").value = "";
+    toast(`<b>${fmt(amount)}</b> in the pot. See you Friday at 16:00!`);
     await poll();
   } catch (err) { toast(`<b>!</b> ${esc(err.message)}`, true); }
 });

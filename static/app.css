@@ -83,8 +83,8 @@ main{max-width:880px;margin:0 auto;padding:56px 24px 0}
 nav{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:50;display:flex;gap:24px;padding:2px 28px;border:1px solid var(--ui);border-radius:999px;backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg) 92%,transparent);transition:border-color .3s}
 nav:hover{border-color:var(--accent-deco)}
 .tab{font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);padding:4px 0;min-height:44px;min-width:44px;border-bottom:2px solid transparent;transition:color .3s,border-color .3s}
-.tab:hover,.tab.active{color:var(--fg)}
-.tab.active{border-color:var(--hl)}
+.tab:hover{color:var(--fg)}
+.tab.active{color:var(--hl)}
 
 .toasts{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:8px;z-index:60}
 .toast{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:10px 16px;font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.15em;animation:fade .3s var(--ease)}
@@ -262,6 +262,7 @@ body{--sym:min(180px,18vh)}
 .reveal{color:var(--fg)}
 .reveal.r-rare{color:var(--fg)} .reveal.r-epique,.reveal.r-legendaire{color:var(--hl);text-shadow:none}
 .big-win.jackpot{color:var(--accent)}
+.big-win.pot{font-size:clamp(56px,8vw,120px);white-space:normal;width:90vw;text-align:center}
 .missions li{grid-template-columns:1fr 90px 120px}
 .items{grid-template-columns:repeat(4,1fr)}
 
@@ -539,17 +540,22 @@ body.gated>:not(.gate):not(script){display:none!important}
 .rules ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:10px;font-size:16px;line-height:1.45}
 #crash-auto{min-height:44px}
 
-/* weekly pot page: add credits, one wheel, one legend */
+/* weekly pot page: the big draw of the week */
 .pot-page{display:flex;flex-direction:column;align-items:center;gap:20px}
 .pot-put{display:flex;gap:12px;width:100%;max-width:360px}
 .pot-put input{flex:1;width:0;min-height:44px;background:transparent;border:0;border-bottom:1px solid var(--fg);padding:6px;color:var(--fg);font:400 24px "DM Serif Display",serif;text-align:center;-moz-appearance:textfield}
-.pot-wheel{position:relative;width:min(44vh,360px);aspect-ratio:1}
-.pot-wheel svg{width:100%;height:100%;transform:rotate(-90deg)}
-.pot-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
-.pot-total{font:800 clamp(48px,8vh,80px)/1 "Thunder","Anton",sans-serif;font-variant-numeric:tabular-nums}
-.pot-when{font-size:13px;margin-top:4px}
+.pot-wheel{position:relative;width:min(50vh,440px);aspect-ratio:1}
+.pot-spin{width:100%;height:100%;animation:pot-idle 120s linear infinite}
+.pot-spin svg{width:100%;height:100%;transform:rotate(-90deg)}
+@keyframes pot-idle{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pot-spin{animation:none}}
+.pot-pointer{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid var(--fg);z-index:1}
+.pot-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+.pot-center .label{justify-content:center}
+.pot-total{font:800 clamp(56px,11vh,104px)/1 "Thunder","Anton",sans-serif;font-variant-numeric:tabular-nums;color:var(--hl)}
+.pot-when{font:800 24px/1.1 "Thunder","Anton",sans-serif;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:6px}
 .pot-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;max-width:720px}
 .pot-legend li{display:flex;align-items:center;gap:8px;font-size:13px}
 .pot-legend i{width:12px;height:12px;border-radius:50%;display:inline-block}
 .pot-legend li.me b{text-decoration:underline}
-@media (max-width:900px){.pot-wheel{width:min(38vh,300px)}}
+@media (max-width:900px){.pot-wheel{width:min(40vh,320px)}.pot-when{font-size:20px}}
