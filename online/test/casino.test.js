@@ -342,6 +342,13 @@ describe("house", () => {
     call("shop/buy", { id: "theme:nuit" });
     fails("shop/buy", { id: "theme:nuit" });
   });
+  test("the maximum bet does not apply to purchases", () => {
+    fresh({ balance: 50000, ai_total: C.RANKS[2][1] });
+    assert.equal(call("shop/buy", { id: "theme:tapis" }).balance, 42000);
+    assert.equal(call("shop/buy", { id: "theme:bordeaux" }).balance, 22000);
+    assert.ok(C.CHESTS.noir.price > C.MAX_BET);
+    assert.ok(call("shop/chest", { chest: "noir" }).reward.label);
+  });
   test("free chest costs nothing", () => {
     fresh({ balance: 0, free_chests: { maison: 1, noir: 0 } });
     assert.ok(call("shop/chest", { chest: "maison" }).reward.label);

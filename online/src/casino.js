@@ -161,6 +161,12 @@ export function stake(w, amount) {
   w.balance -= amount;
 }
 
+// a shop price is not a bet: MAX_BET does not apply
+function pay(w, price) {
+  if (price > w.balance) throw new BetError("Not enough tokens");
+  w.balance -= price;
+}
+
 /* ================= Gains Claude Code ================= */
 
 // strict pace: a reply counts at most once a minute, a tool at most once every 30 seconds,
@@ -694,7 +700,7 @@ function shopBuy(w, body) {
   if (!item || item.price === null || !Object.hasOwn(ITEMS, body.id)) throw new BetError("Item not found");
   if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
   if (item.cat !== "boost" && w.owned.includes(item.id)) throw new BetError("Already in your collection");
-  if (item.price > 0) stake(w, item.price);
+  pay(w, item.price);
   if (item.cat === "boost") grant(w, item.id, 1);
   else {
     w.owned.push(item.id);
@@ -719,7 +725,7 @@ function shopChest(w, body) {
   if ((w.free_chests[kind] || 0) > 0) w.free_chests[kind] -= 1;
   else {
     if (rankOf(w).index < chest.rank) throw new BetError(`Rank ${RANKS[chest.rank][0]} required`);
-    stake(w, chest.price);
+    pay(w, chest.price);
     paid = chest.price;
   }
   const table = chest.table;
