@@ -11,6 +11,6 @@ try:
     w = json.loads(WALLET.read_text())
     w.setdefault("wagered_total", 0)
     solde = f"{w['balance']:,}".replace(",", " ")
-    print(f"Casino {solde} jetons, {rank_of(w)['name']}")
+    print(f"🎰 \033[1m{solde}\033[0m \033[2m{rank_of(w)['name']}\033[0m")
 except Exception:
-    print("Casino")
+    print("🎰")

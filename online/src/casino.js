@@ -151,6 +151,9 @@ export function stake(w, amount) {
 /* ================= Gains Claude Code ================= */
 
 export const REWARDS = { Stop: [25, "Réponse terminée"], PostToolUse: [5, "Outil utilisé"] };
+// une très grosse journée d'IA rapporte environ 6 000 : au-delà, rien. Un script qui simule des événements
+// ne gagne donc jamais plus qu'un vrai gros utilisateur.
+export const AI_DAILY_CAP = 6000;
 
 export function earn(w, event) {
   const rank = rankOf(w);
@@ -170,6 +173,13 @@ export function earn(w, event) {
       amount *= 2;
       label += ", doublé";
     }
+    if (w.ai_day !== day) {
+      w.ai_day = day;
+      w.ai_today = 0;
+    }
+    amount = Math.min(amount, AI_DAILY_CAP - w.ai_today);
+    if (amount <= 0) return gained;
+    w.ai_today += amount;
     if (event === "Stop") missionEvent(w, "claude_stop");
     w.balance += amount;
     w.earned_total += amount;

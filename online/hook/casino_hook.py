@@ -85,9 +85,9 @@ def status():
     try:
         c = json.loads(CACHE.read_text())
         solde = f"{c['balance']:,}".replace(",", " ")
-        print(f"Casino {solde} jetons, {c['rank']}")
+        print(f"🎰 \033[1m{solde}\033[0m \033[2m{c['rank']}\033[0m")
     except Exception:
-        print("Casino")
+        print("🎰")
 
 
 def edit_settings(install):

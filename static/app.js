@@ -154,9 +154,39 @@ $$(".tab[data-game]").forEach(b => b.onclick = () => {
   $$(".tab[data-game]").forEach(t => { t.classList.toggle("active", t === b); t.setAttribute("aria-pressed", t === b); });
   $$(".game").forEach(g => g.classList.toggle("active", g.id === b.dataset.game));
   setTitle($("#" + b.dataset.game).dataset.title);
+  rulesFor(b.dataset.game);
   history.replaceState(null, "", "#" + b.dataset.game);
 });
 setTitle("Machine");
+
+/* ---------- Règles, trois lignes par jeu ---------- */
+const RULES = {
+  slots: ["Choisis ta mise, puis Lancer.",
+    "Trois symboles pareils : gros gain. Trois étincelles : le jackpot.",
+    "Deux cœurs ou deux étincelles : petit gain. Les deux premiers pareils : mise rendue."],
+  roulette: ["Clique sur les cases pour miser, puis Lancer.",
+    "Le bon numéro paie ×36. Douzaine ou colonne ×3. Rouge, noir, pair, impair ×2.",
+    "Le 0 fait perdre toutes les mises sauf celle posée sur le 0."],
+  blackjack: ["Approche-toi de 21 sans dépasser, et fais mieux que le croupier.",
+    "Tirer : une carte de plus. Rester : tu t'arrêtes. Doubler : mise ×2 et une seule carte.",
+    "As plus figure d'entrée, c'est un blackjack : payé 3 pour 2."],
+  poker: ["Tu reçois 5 cartes. Garde celles que tu veux (clic ou touches 1 à 5), puis Tirer.",
+    "Il faut au moins une paire de valets pour gagner.",
+    "Plus la main est rare, plus elle paie : jusqu'à ×800 pour la quinte flush royale."],
+  mines: ["25 cases, des mines cachées dedans. Choisis combien.",
+    "Chaque case sûre fait monter le gain. Encaisse quand tu veux.",
+    "Tu tombes sur une mine : la mise est perdue."],
+  crash: ["Le multiplicateur monte, et peut s'arrêter à tout moment.",
+    "Encaisse avant le crash : tu gagnes ta mise × le multiplicateur.",
+    "Auto : le jeu encaisse tout seul au multiplicateur que tu as choisi."],
+};
+const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; };
+$("#rules").addEventListener("beforetoggle", e => {
+  if (e.newState !== "open") return;
+  const id = $(".game.active").id;
+  $("#rules").innerHTML = `<h3>${$("#" + id).dataset.title}</h3><ol>${RULES[id].map(l => `<li>${l}</li>`).join("")}</ol>`;
+});
+rulesFor("slots");
 
 (() => {
   const c = document.createElement("canvas"); c.width = c.height = 220;

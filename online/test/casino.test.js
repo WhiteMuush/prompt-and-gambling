@@ -379,6 +379,15 @@ describe("gains Claude Code", () => {
     C.earn(w, "Stop");
     assert.equal(w.balance, 90);
   });
+  test("plafond de gains IA par jour, remis à zéro le lendemain", () => {
+    w.last_daily = C.today();
+    w.boosts.claude_x2_until = deps.now() + 600;
+    for (let i = 0; i < 1000; i++) C.earn(w, "Stop");
+    assert.equal(w.balance, C.AI_DAILY_CAP);
+    assert.equal(C.earn(w, "Stop"), 0);
+    w.ai_day = "2000-01-01";
+    assert.equal(C.earn(w, "Stop"), 50);
+  });
   test("événement inconnu ne rapporte que le bonus du jour", () => {
     assert.equal(C.earn(w, "Bidon"), 200);
   });
