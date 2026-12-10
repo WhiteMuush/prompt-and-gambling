@@ -961,20 +961,22 @@ $("#pane").addEventListener("click", async e => {
 });
 
 /* ---------- Compte (version en ligne) ---------- */
-let freshToken = null;
+let setupCmd = null, inviteUrl = null;
+const copyBox = (id, text) => `<div class="copybox"><code id="${id}">${esc(text)}</code><button class="mini" data-copy="${id}">Copier</button></div>`;
 function renderAccount(el) {
-  const cmd = `mkdir -p ~/.config/prompt-and-gambling && curl -fsSL ${location.origin}/hook.py -o ~/.config/prompt-and-gambling/hook.py && python3 ~/.config/prompt-and-gambling/hook.py setup`;
   el.innerHTML = `<div class="account">
     <section class="account-head"><h3>${esc(ME.pseudo)}</h3>
       <div class="row"><button class="ghost" data-acc="logout">Se déconnecter</button><button class="ghost danger" data-acc="delete">Supprimer mon compte</button></div></section>
     <section><h3>Brancher ton IA</h3>
-      <p class="muted">Claude Code et OpenCode. Seul le type d'événement part vers le casino (réponse terminée, outil utilisé), jamais tes messages, ton code ni tes fichiers.</p>
-      <ol class="steps">
-        <li><span>Lance dans un terminal :</span><code id="acc-cmd">${esc(cmd)}</code><button class="mini" data-copy="acc-cmd">Copier</button></li>
-        <li><span>Colle ce jeton quand il est demandé :</span>${freshToken
-          ? `<code id="acc-token">${esc(freshToken)}</code><button class="mini" data-copy="acc-token">Copier</button><p class="muted small">Il ne s'affichera plus. En générer un nouveau désactive celui-ci.</p>`
-          : `<button class="primary" data-acc="token">Générer mon jeton</button>`}</li>
-      </ol></section>
+      ${setupCmd
+        ? `<p class="muted">Colle cette commande dans un terminal, c'est tout.</p>${copyBox("acc-cmd", setupCmd)}<p class="muted small">Valable 15 minutes, une seule fois. macOS ou Linux, avec Python 3.</p>`
+        : `<p class="muted">Claude Code ou OpenCode. Seul le type d'événement part vers le casino, jamais tes messages ni ton code.</p><button class="primary" data-acc="setup">Brancher mon IA</button>`}
+    </section>
+    ${ME.admin ? `<section><h3>Inviter un collègue</h3>
+      ${inviteUrl
+        ? `${copyBox("acc-inv", inviteUrl)}<p class="muted small">Envoie-lui ce lien. Il marche une seule fois, pendant 7 jours.</p><button class="ghost" data-acc="invite">Un autre lien</button>`
+        : `<button class="primary" data-acc="invite">Créer un lien d'invitation</button>`}
+    </section>` : ""}
   </div>`;
 }
 
@@ -988,8 +990,13 @@ $("#pane").addEventListener("click", async e => {
       t.textContent = "Copié";
       return;
     }
-    if (t.dataset.acc === "token") {
-      freshToken = (await api("/api/hook-token", {})).token;
+    if (t.dataset.acc === "setup") {
+      const { code } = await api("/api/setup-code", {});
+      setupCmd = `curl -fsSL ${location.origin}/hook.py | python3 - setup ${code}`;
+      return renderAccount($("#pane"));
+    }
+    if (t.dataset.acc === "invite") {
+      inviteUrl = (await api("/api/invite", {})).url;
       return renderAccount($("#pane"));
     }
     if (t.dataset.acc === "logout") {

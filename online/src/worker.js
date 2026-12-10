@@ -77,6 +77,31 @@ async function readJson(request) {
   return body;
 }
 
+// PBKDF2-SHA256, sel de 16 octets. 30 000 tours (~6 ms) : le plan gratuit accorde 10 ms de calcul par requête.
+// Deviner en ligne reste impossible grâce au blocage après 5 erreurs.
+const ITER = 30000;
+const b64 = u => btoa(String.fromCharCode(...u));
+async function derive(password, salt, iterations = ITER) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256));
+}
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `pbkdf2$${ITER}$${b64(salt)}$${b64(await derive(password, salt))}`;
+}
+async function checkPassword(password, stored) {
+  const [, iter, salt, hash] = stored.split("$");
+  const n = Number(iter);
+  if (!Number.isInteger(n) || n < 10000 || n > 100000) return false;
+  const got = await derive(password, Uint8Array.from(atob(salt), c => c.charCodeAt(0)), n);
+  const want = Uint8Array.from(atob(hash), c => c.charCodeAt(0));
+  return got.length === want.length && crypto.subtle.timingSafeEqual(got, want);
+}
+const PASSWORD_RULE = "Mot de passe de 8 caractères minimum";
+const validPassword = p => typeof p === "string" && p.length >= 8 && p.length <= 200;
+// calcul fait même pour un pseudo inconnu : la durée ne révèle pas quels pseudos existent
+const DUMMY = "pbkdf2$30000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+
 const registry = env => env.REGISTRY.getByName("registry");
 const playerOf = (env, id) => env.PLAYER.getByName(id);
 const lobby = env => env.LOBBY.getByName("lobby");
@@ -87,6 +112,13 @@ async function currentPlayer(request, env) {
   return registry(env).session(await sha256(c));
 }
 
+async function invite(env, url, label, admin = false) {
+  const code = token();
+  const { expires } = await registry(env).createInvite(await sha256(code), String(label || "").slice(0, 60), admin);
+  // le code voyage dans le fragment (#) : il n'apparaît dans aucun journal de serveur
+  return { url: `${url.origin}/#join=${code}`, expires };
+}
+
 async function handleAdmin(request, env, url) {
   const auth = request.headers.get("Authorization") || "";
   if (!env.ADMIN_TOKEN || !auth.startsWith("Bearer ") || !(await sameSecret(auth.slice(7), env.ADMIN_TOKEN))) {
@@ -95,14 +127,17 @@ async function handleAdmin(request, env, url) {
   const reg = registry(env);
   if (url.pathname === "/admin/invites" && request.method === "POST") {
     const body = await readJson(request);
-    const label = String(body.label || "").slice(0, 60);
-    const code = token();
-    const { expires } = await reg.createInvite(await sha256(code), label);
-    // le code voyage dans le fragment (#) : il n'apparaît dans aucun journal de serveur
-    return json({ url: `${url.origin}/#join=${code}`, expires });
+    return json(await invite(env, url, body.label, body.admin === true));
   }
   if (url.pathname === "/admin/invites" && request.method === "GET") return json(await reg.listInvites());
   if (url.pathname === "/admin/players" && request.method === "GET") return json(await reg.listPlayers());
+  const pw = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/password$/);
+  if (pw && request.method === "POST") {
+    const temp = token().slice(0, 12);
+    const pseudo = await reg.setPassword(pw[1], await hashPassword(temp));
+    if (!pseudo) return fail(404, "Joueur inconnu");
+    return json({ pseudo, password: temp });
+  }
   const m = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/revoke$/);
   if (m && request.method === "POST") {
     const pseudo = await reg.revokePlayer(m[1]);
@@ -118,7 +153,17 @@ async function handleApi(request, env, url) {
   const post = request.method === "POST";
 
   // un site tiers ne peut pas déclencher d'action : l'origine doit être la nôtre
-  if (post && path !== "earn" && request.headers.get("Origin") !== url.origin) return fail(403, "Origine refusée");
+  // earn et setup viennent d'un script sur la machine du joueur, authentifié par jeton ou par code
+  if (post && path !== "earn" && path !== "setup" && request.headers.get("Origin") !== url.origin) return fail(403, "Origine refusée");
+
+  if (path === "setup" && post) {
+    const body = await readJson(request);
+    if (typeof body.code !== "string" || body.code.length > 100) return fail(400, "Code invalide");
+    const t = token();
+    const who = await registry(env).redeemSetupCode(await sha256(body.code), await sha256(t));
+    if (!who) return fail(401, "Code expiré ou déjà utilisé : recopie la commande depuis Maison, Compte");
+    return json({ token: t, pseudo: who.pseudo });
+  }
 
   if (path === "earn" && post) {
     const auth = request.headers.get("Authorization") || "";
@@ -138,13 +183,31 @@ async function handleApi(request, env, url) {
     const pseudo = String(body.pseudo || "").trim();
     if (typeof body.code !== "string" || body.code.length > 100) return fail(400, "Invitation invalide");
     if (!PSEUDO.test(pseudo)) return fail(400, "Pseudo de 2 à 20 caractères : lettres, chiffres, espace, point, tiret");
+    if (!validPassword(body.password)) return fail(400, PASSWORD_RULE);
     const session = token(), id = crypto.randomUUID();
-    const r = await registry(env).join(await sha256(body.code), pseudo, id, await sha256(session));
+    const r = await registry(env).join(await sha256(body.code), pseudo, await hashPassword(body.password), id, await sha256(session));
     if (r.error) return fail(400, r.error);
     const p = playerOf(env, id);
     await p.setup(id, pseudo);
     await lobby(env).update(id, { pseudo, ...(await p.summary()), biggest_win: 0 }, null);
     return json({ pseudo }, 200, { "Set-Cookie": setCookie(session, SESSION_TTL) });
+  }
+
+  if (path === "login" && post) {
+    const body = await readJson(request);
+    const pseudo = String(body.pseudo || "").trim().slice(0, 20);
+    const password = typeof body.password === "string" ? body.password.slice(0, 200) : "";
+    const reg = registry(env);
+    const who = await reg.credentials(pseudo);
+    const good = await checkPassword(password, who ? who.pass : DUMMY);
+    if (who && who.locked) return fail(429, "Trop d'essais : réessaie dans 15 minutes");
+    if (!who || !good) {
+      if (who) await reg.loginFailed(who.id);
+      return fail(401, "Pseudo ou mot de passe incorrect");
+    }
+    const session = token();
+    await reg.loginOk(who.id, await sha256(session));
+    return json({ pseudo: who.pseudo }, 200, { "Set-Cookie": setCookie(session, SESSION_TTL) });
   }
 
   const me = await currentPlayer(request, env);
@@ -167,10 +230,14 @@ async function handleApi(request, env, url) {
 
   if (!post) return fail(404, "Inconnu");
   const body = await readJson(request);
-  if (path === "hook-token") {
-    const t = token();
-    await registry(env).setHookToken(me.id, await sha256(t));
-    return json({ token: t });
+  if (path === "setup-code") {
+    const code = token();
+    await registry(env).createSetupCode(me.id, await sha256(code));
+    return json({ code });
+  }
+  if (path === "invite") {
+    if (!me.admin) return fail(403, "Seul l'organisateur peut inviter");
+    return json(await invite(env, url, body.label));
   }
   if (path === "logout") {
     await registry(env).logout(await sha256(cookie(request)));

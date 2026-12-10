@@ -34,7 +34,7 @@ All randomness is cryptographic (`secrets.SystemRandom` in Python,
 ## Online: why three kinds of Durable Objects
 
 - **Registry**, a single instance. It only stores SHA-256 hashes of invitation
-  codes, session cookies and hook tokens. Consuming an invitation and creating
+  codes, session cookies, setup codes and hook tokens, and PBKDF2 hashes of passwords. Consuming an invitation and creating
   the player happen in one transaction, so a link can't be used twice.
 - **Player**, one instance per player. A Durable Object runs one request at a
   time and the wallet is read, changed and written with no `await` in between:

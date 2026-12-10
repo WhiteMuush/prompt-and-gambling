@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Relie Claude Code et OpenCode au casino en ligne.
 
-    python3 hook.py setup    colle ton jeton, branche Claude Code et OpenCode s'ils sont installés
+    curl -fsSL <casino>/hook.py | python3 - setup <code>
+                             s'installe, branche Claude Code et OpenCode s'ils sont présents
     python3 hook.py status   affiche ton solde (utilisé par la barre d'état)
     python3 hook.py remove   débranche tout et efface le jeton
 
@@ -14,6 +15,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 import uuid
 from pathlib import Path
@@ -25,7 +27,7 @@ CACHE = HOME / ".cache" / "prompt-and-gambling" / "online.json"
 SETTINGS = HOME / ".claude" / "settings.json"
 OPENCODE = HOME / ".config" / "opencode"
 OPENCODE_PLUGIN = OPENCODE / "plugins" / "prompt-and-gambling.js"
-SCRIPT = Path(__file__).resolve()
+SCRIPT = CONFIG.parent / "hook.py"
 MARK = "prompt-and-gambling/hook.py"
 
 
@@ -33,12 +35,19 @@ def config():
     return json.loads(CONFIG.read_text())
 
 
-def post(body, token, timeout=4):
-    req = urllib.request.Request(f"{config().get('url', URL) if CONFIG.exists() else URL}/api/earn",
-                                 data=json.dumps(body).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return json.loads(r.read())
+def post(body, token=None, path="earn", timeout=4):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(f"{URL}/api/{path}", data=json.dumps(body).encode(), method="POST", headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            raise RuntimeError(json.loads(e.read()).get("error", str(e))) from None
+        except ValueError:
+            raise RuntimeError(str(e)) from None
 
 
 def remember(result):
@@ -96,21 +105,22 @@ def edit_settings(install):
     SETTINGS.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
 
 
-def setup():
-    import getpass
-    if SCRIPT != CONFIG.parent / "hook.py":
-        sys.exit(f"Place d'abord ce fichier dans {CONFIG.parent / 'hook.py'}")
-    token = getpass.getpass("Colle ton jeton du casino (il ne s'affiche pas) : ").strip()
+def setup(code):
+    try:
+        me = post({"code": code}, path="setup", timeout=10)
+    except Exception as e:
+        sys.exit(f"Installation refusée : {e}")
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    # le script se copie à demeure : c'est cette copie que Claude Code appellera
+    with urllib.request.urlopen(f"{URL}/hook.py", timeout=10) as r:
+        SCRIPT.write_bytes(r.read())
     fd = os.open(CONFIG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump({"url": URL, "token": token}, f)
+        json.dump({"url": URL, "token": me["token"]}, f)
     try:
-        me = post({"check": True}, token)
-    except Exception as e:
-        CONFIG.unlink()
-        sys.exit(f"Jeton refusé par le casino ({e}). Génère-en un nouveau dans Maison, Compte.")
-    remember(me)
+        remember(post({"check": True}, me["token"]))
+    except Exception:
+        pass
     done = []
     if (HOME / ".claude").exists() or shutil.which("claude"):
         edit_settings(True)
@@ -122,8 +132,8 @@ def setup():
         done.append("OpenCode")
     if not done:
         sys.exit("Ni Claude Code ni OpenCode trouvé sur cette machine.")
-    print(f"Connecté en tant que {me['pseudo']}, branché sur {' et '.join(done)}.")
-    print("Chaque réponse de ton IA te rapporte des jetons. Redémarre l'outil pour que ce soit pris en compte.")
+    print(f"C'est bon {me['pseudo']}, ton IA est branchée sur {' et '.join(done)}.")
+    print("Redémarre-la, et chaque réponse te rapportera des jetons.")
 
 
 def remove():
@@ -138,5 +148,9 @@ if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "hook"
     if cmd == "send" and len(sys.argv) > 2:
         send(sys.argv[2])
+    elif cmd == "setup":
+        if len(sys.argv) < 3:
+            sys.exit("Il manque le code : copie la commande complète depuis Maison, Compte.")
+        setup(sys.argv[2])
     else:
-        {"setup": setup, "status": status, "remove": remove}.get(cmd, hook)()
+        {"status": status, "remove": remove}.get(cmd, hook)()

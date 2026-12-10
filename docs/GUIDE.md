@@ -93,6 +93,7 @@ Le dossier `online/` contient le même casino hébergé sur Cloudflare Workers, 
 ### Ce qui protège le casino
 
 - **Entrée sur invitation** : chaque lien ne sert qu'une fois et expire au bout de 7 jours. Le code voyage après le `#` de l'adresse, donc il n'apparaît dans aucun journal de serveur.
+- **Comptes** : pseudo et mot de passe (8 caractères minimum), choisis à l'inscription. Le mot de passe est haché (PBKDF2) ; 5 erreurs d'affilée bloquent le compte 15 minutes.
 - **Session** : un cookie `__Host-` protégé (`HttpOnly`, `Secure`, `SameSite=Strict`), valable 30 jours.
 - **Aucun secret stocké en clair** : invitations, sessions et jetons ne sont gardés que sous forme d'empreinte SHA-256.
 - **Hasard et soldes côté serveur uniquement** : un Durable Object par joueur traite ses actions une par une, donc deux onglets ne peuvent pas dépenser deux fois la même mise. Chaque mouvement de jetons est inscrit dans un journal.
@@ -107,7 +108,7 @@ Le dossier `online/` contient le même casino hébergé sur Cloudflare Workers, 
 
 ### Brancher son IA
 
-Claude Code et OpenCode sont pris en charge. Dans Maison, Compte, la page donne la commande à lancer et un jeton personnel. Le script `hook.py` branche les hooks de Claude Code et installe le plugin OpenCode (`~/.config/opencode/plugins/prompt-and-gambling.js`). `python3 ~/.config/prompt-and-gambling/hook.py remove` débranche tout.
+Claude Code et OpenCode sont pris en charge. Dans Maison, Compte, le bouton « Brancher mon IA » donne une commande à coller dans un terminal (valable 15 minutes, une seule fois). Rien d'autre à copier. Le script `hook.py` branche les hooks de Claude Code et installe le plugin OpenCode (`~/.config/opencode/plugins/prompt-and-gambling.js`). `python3 ~/.config/prompt-and-gambling/hook.py remove` débranche tout.
 
 ### Déployer et administrer
 
@@ -122,8 +123,10 @@ npx wrangler deploy
 `~/.config/prompt-and-gambling/admin.json` contient `{"url": "https://...workers.dev", "token": "..."}` (droits 600). Ensuite :
 
 ```sh
+node scripts/admin.mjs invite-admin "Toi" # ton invitation : tu pourras ensuite inviter depuis Maison, Compte
 node scripts/admin.mjs invite "Prénom"   # lien d'invitation à usage unique
 node scripts/admin.mjs players           # joueurs et état de leur branchement
+node scripts/admin.mjs password <id>     # mot de passe oublié : en donne un provisoire
 node scripts/admin.mjs revoke <id>       # coupe tous les accès d'un joueur
 ```
 

@@ -490,7 +490,7 @@ body.gated>:not(.gate):not(script){display:none!important}
 .gate-box{width:min(420px,100%);display:flex;flex-direction:column;gap:16px}
 .gate h1{font:800 clamp(56px,10vw,120px)/.9 "Thunder","Anton",sans-serif;letter-spacing:.02em;margin:0;text-transform:uppercase}
 .gate form{display:flex;flex-direction:column;gap:12px}
-.gate input{background:transparent;border:0;border-bottom:1px solid var(--fg);padding:8px 2px;color:var(--fg);font:400 24px "DM Serif Display",serif}
+.gate input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--fg);padding:8px 2px;color:var(--fg);font:400 24px "DM Serif Display",serif}
 .gate input:focus-visible{outline:2px solid var(--fg);outline-offset:4px}
 .gate-error{color:var(--hl);min-height:1.5em;margin:0}
 .gate a.primary{align-self:flex-start;text-decoration:none;border-radius:999px}
@@ -528,3 +528,6 @@ body.gated>:not(.gate):not(script){display:none!important}
   .lboard .bal{font-size:30px}
 }
 .gate h1 span{color:var(--accent-deco)}
+.copybox{display:flex;gap:8px;align-items:center;margin:10px 0 6px}
+.copybox code{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);font:13px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.account section>.primary,.account section>.ghost{margin-top:10px}
