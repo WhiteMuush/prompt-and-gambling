@@ -2,7 +2,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const sleep = ms => new Promise(r => setTimeout(r, REDUCE ? 0 : ms));
-const fmt = n => n.toLocaleString("fr-FR");
+const fmt = n => n.toLocaleString("en-US");
 const easeOut = (t, p = 3) => 1 - (1 - t) ** p;
 
 let balance = 0, shown = 0, lastEvent = null, busy = false, W = null, SHOP = null;
@@ -42,15 +42,15 @@ const sfx = (() => {
   };
 })();
 const soundBtn = document.getElementById("sound");
-const paintSound = () => { soundBtn.setAttribute("aria-pressed", sfx.on); soundBtn.textContent = sfx.on ? "Son" : "Muet"; };
+const paintSound = () => { soundBtn.setAttribute("aria-pressed", sfx.on); soundBtn.textContent = sfx.on ? "Sound" : "Muted"; };
 paintSound();
 soundBtn.onclick = () => { sfx.toggle(); paintSound(); };
 
 async function api(path, body) {
   const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   // session expirée ou révoquée : la porte d'entrée reprend la main
-  if (res.status === 401 && ONLINE) { location.reload(); throw new Error("Connexion requise"); }
-  const data = await res.json().catch(() => ({ error: "Serveur injoignable" }));
+  if (res.status === 401 && ONLINE) { location.reload(); throw new Error("Sign-in required"); }
+  const data = await res.json().catch(() => ({ error: "Server unreachable" }));
   if (!res.ok) throw new Error(data.error || "Erreur");
   return data;
 }
@@ -92,7 +92,7 @@ async function poll() {
   try {
     const w = await api(`/api/wallet?since=${lastEvent ?? 0}`);
     const gained = w.events.reduce((a, e) => a + e.amount, 0);
-    if (lastEvent !== null && gained > 0) toast(`<b>+${fmt(gained)}</b> ${ONLINE ? "grâce à ton IA" : "Claude Code"}`);
+    if (lastEvent !== null && gained > 0) toast(`<b>+${fmt(gained)}</b> ${ONLINE ? "thanks to your AI" : "Claude Code"}`);
     lastEvent = w.last_event;
     if (!busy && w.balance !== balance) setBalance(w.balance);
     applyWallet(w);
@@ -134,7 +134,7 @@ function celebrate(amount, level, text) {
 
 function betbox(name, def) {
   const box = $(`.betbox[data-bet="${name}"]`);
-  box.innerHTML = `<button class="mini" data-op="half" aria-label="Diviser la mise par deux">½</button><input type="number" min="1" value="${def}" aria-label="Montant de la mise"><button class="mini" data-op="double" aria-label="Doubler la mise">×2</button><button class="mini" data-op="max">Max</button>`;
+  box.innerHTML = `<button class="mini" data-op="half" aria-label="Halve the bet">½</button><input type="number" min="1" value="${def}" aria-label="Bet amount"><button class="mini" data-op="double" aria-label="Double the bet">×2</button><button class="mini" data-op="max">Max</button>`;
   const input = $("input", box);
   box.addEventListener("click", e => {
     const op = e.target.dataset.op; if (!op) return;
@@ -157,28 +157,28 @@ $$(".tab[data-game]").forEach(b => b.onclick = () => {
   rulesFor(b.dataset.game);
   history.replaceState(null, "", "#" + b.dataset.game);
 });
-setTitle("Machine");
+setTitle("Slots");
 
-/* ---------- Règles, trois lignes par jeu ---------- */
+/* ---------- Rules, three lines per game ---------- */
 const RULES = {
-  slots: ["Choisis ta mise, puis Lancer.",
-    "Trois symboles pareils : gros gain. Trois étincelles : le jackpot.",
-    "Deux cœurs ou deux étincelles : petit gain. Les deux premiers pareils : mise rendue."],
-  roulette: ["Clique sur les cases pour miser, puis Lancer.",
-    "Le bon numéro paie ×36. Douzaine ou colonne ×3. Rouge, noir, pair, impair ×2.",
-    "Le 0 fait perdre toutes les mises sauf celle posée sur le 0."],
-  blackjack: ["Approche-toi de 21 sans dépasser, et fais mieux que le croupier.",
-    "Tirer : une carte de plus. Rester : tu t'arrêtes. Doubler : mise ×2 et une seule carte.",
-    "As plus figure d'entrée, c'est un blackjack : payé 3 pour 2."],
-  poker: ["Tu reçois 5 cartes. Garde celles que tu veux (clic ou touches 1 à 5), puis Tirer.",
-    "Il faut au moins une paire de valets pour gagner.",
-    "Plus la main est rare, plus elle paie : jusqu'à ×800 pour la quinte flush royale."],
-  mines: ["25 cases, des mines cachées dedans. Choisis combien.",
-    "Chaque case sûre fait monter le gain. Encaisse quand tu veux.",
-    "Tu tombes sur une mine : la mise est perdue."],
-  crash: ["Le multiplicateur monte, et peut s'arrêter à tout moment.",
-    "Encaisse avant le crash : tu gagnes ta mise × le multiplicateur.",
-    "Auto : le jeu encaisse tout seul au multiplicateur que tu as choisi."],
+  slots: ["Pick your bet, then Spin.",
+    "Three matching symbols: big win. Three sparks: the jackpot.",
+    "Two hearts or two sparks: small win. First two matching: bet returned."],
+  roulette: ["Click the boxes to place chips, then Spin.",
+    "The right number pays ×36. Dozen or column ×3. Red, black, even, odd ×2.",
+    "When 0 comes up, every bet loses except one placed on 0."],
+  blackjack: ["Get closer to 21 than the dealer without going over.",
+    "Hit: one more card. Stand: you stop. Double: bet ×2 and exactly one card.",
+    "An ace and a ten-value card to start is a blackjack: paid 3 to 2."],
+  poker: ["You get 5 cards. Hold the ones you want (click or keys 1 to 5), then Draw.",
+    "You need at least a pair of jacks to win.",
+    "The rarer the hand, the bigger the pay: up to ×800 for a royal flush."],
+  mines: ["25 tiles with hidden mines. You choose how many.",
+    "Every safe tile raises the payout. Cash out whenever you want.",
+    "Hit a mine and the bet is lost."],
+  crash: ["The multiplier climbs and can stop at any moment.",
+    "Cash out before the crash: you win your bet × the multiplier.",
+    "Auto: the game cashes out for you at the multiplier you set."],
 };
 const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; };
 $("#rules").addEventListener("beforetoggle", e => {
@@ -259,9 +259,9 @@ const spinOnce = async () => {
     }
     result($("#slots-result"), real ? `${r.label}, +${fmt(r.payout)}` : r.label, real);
   } else if (r.near_miss) {
-    result($("#slots-result"), "Presque"); sfx.near();
+    result($("#slots-result"), "So close"); sfx.near();
     if (!REDUCE) $(".reels").animate([{ transform: "translateX(0)" }, { transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "translateX(0)" }], { duration: 300, iterations: 2 });
-  } else result($("#slots-result"), "Perdu");
+  } else result($("#slots-result"), "Lost");
   setBalance(r.balance);
   busy = false; $("#spin").disabled = false;
   return r;
@@ -366,7 +366,7 @@ function paintLast(list = []) {
   el.innerHTML = list.map((n, i) => `<span class="ln ${color(n)}${i === 0 ? " first" : ""}">${n}</span>`).join("");
 }
 const board = $("#board");
-const cell = (label, key, cls, style) => `<button class="cell ${cls}" data-key="${key}" style="${style}" aria-label="Miser sur ${label}${cls === "red" ? " rouge" : cls === "black" ? " noir" : ""}">${label}</button>`;
+const cell = (label, key, cls, style) => `<button class="cell ${cls}" data-key="${key}" style="${style}" aria-label="Bet on ${label}${cls === "red" ? " red" : cls === "black" ? " black" : ""}">${label}</button>`;
 let html = cell("0", "number:0", "green", "grid-row:1/4;grid-column:1");
 for (let col = 0; col < 12; col++) for (let row = 0; row < 3; row++) {
   const n = col * 3 + (3 - row);
@@ -374,7 +374,7 @@ for (let col = 0; col < 12; col++) for (let row = 0; row < 3; row++) {
 }
 [["1-12", "dozen:1"], ["13-24", "dozen:2"], ["25-36", "dozen:3"]].forEach(([l, k], i) =>
   html += cell(l, k, "out", `grid-row:4;grid-column:${2 + i * 4}/span 4;--o:${40 + i}`));
-[["1-18", "low"], ["Pair", "even"], ["Rouge", "red"], ["Noir", "black"], ["Impair", "odd"], ["19-36", "high"]].forEach(([l, k], i) =>
+[["1-18", "low"], ["Even", "even"], ["Red", "red"], ["Black", "black"], ["Odd", "odd"], ["19-36", "high"]].forEach(([l, k], i) =>
   html += cell(l, k, "out", `grid-row:5;grid-column:${2 + i * 2}/span 2;--o:${50 + i}`));
 board.innerHTML = html;
 
@@ -407,7 +407,7 @@ $("#roulette-spin").onclick = async () => {
     const [type, value] = k.split(":");
     return value === undefined ? { type, amount } : { type, value: +value, amount };
   });
-  if (!list.length) return toast("<b>!</b> Placez au moins un jeton", true);
+  if (!list.length) return toast("<b>!</b> Place at least one chip", true);
   let r;
   busy = true; $("#roulette-spin").disabled = true;
   try { r = await api("/api/play/roulette", { bets: list }); }
@@ -420,8 +420,8 @@ $("#roulette-spin").onclick = async () => {
   $("#hub").setAttribute("class", "hub " + r.color); $("#hub-n").textContent = r.number;
   $(`.cell[data-key="number:${r.number}"]`).classList.add("hit");
   const net = r.payout - r.total;
-  const label = `${r.number} ${{ red: "rouge", black: "noir", green: "zéro" }[r.color]}`;
-  const lost = r.refund ? `perdu, ${fmt(r.refund)} rendus par l’assurance` : "perdu";
+  const label = `${r.number} ${{ red: "red", black: "black", green: "zero" }[r.color]}`;
+  const lost = r.refund ? `lost, ${fmt(r.refund)} back from insurance` : "lost";
   result($("#roulette-result"), `${label}, ${r.payout ? `+${fmt(r.payout)}` : lost}`, r.payout > 0);
   if (net > 0) { celebrate(r.payout, net >= r.total * 10 ? 2 : net >= r.total * 2 ? 1 : 0); sfx.win(net >= r.total * 10); }
   lastBets = { ...bets }; bets = {}; renderBets();
@@ -433,9 +433,9 @@ $("#roulette-spin").onclick = async () => {
 /* ---------- Blackjack ---------- */
 const bjBet = betbox("blackjack", 50);
 const SUITS = { S: "♠", H: "♥", D: "♦", C: "♣" };
-const SUIT_NAME = { S: "pique", H: "cœur", D: "carreau", C: "trèfle" };
-const cardHTML = ([r, s]) => r === "?" ? `<div class="card back" role="img" aria-label="Carte cachée"></div>`
-  : `<div class="card${"HD".includes(s) ? " red" : ""}" role="img" aria-label="${r} de ${SUIT_NAME[s]}"><div class="r" aria-hidden="true">${r}<br>${SUITS[s]}</div><div class="m" aria-hidden="true">${SUITS[s]}</div><div class="r br" aria-hidden="true">${r}<br>${SUITS[s]}</div></div>`;
+const SUIT_NAME = { S: "spades", H: "hearts", D: "diamonds", C: "clubs" };
+const cardHTML = ([r, s]) => r === "?" ? `<div class="card back" role="img" aria-label="Face-down card"></div>`
+  : `<div class="card${"HD".includes(s) ? " red" : ""}" role="img" aria-label="${r} of ${SUIT_NAME[s]}"><div class="r" aria-hidden="true">${r}<br>${SUITS[s]}</div><div class="m" aria-hidden="true">${SUITS[s]}</div><div class="r br" aria-hidden="true">${r}<br>${SUITS[s]}</div></div>`;
 let dealt = { player: 0, dealer: 0 };
 
 function dealIn(el) {
@@ -475,7 +475,7 @@ function bjButtons(playing, canDouble, canSplit, offer) {
   $("#bj-insure").classList.toggle("hidden", !offer);
   $("#bj-decline").classList.toggle("hidden", !offer);
   if (offer) {
-    $("#bj-insure").textContent = `Assurance (${fmt(Math.floor(offer / 2))})`;
+    $("#bj-insure").textContent = `Insurance (${fmt(Math.floor(offer / 2))})`;
     ["#bj-hit", "#bj-stand", "#bj-double", "#bj-deal"].forEach(x => $(x).classList.add("hidden"));
     $(".betbox[data-bet=blackjack]").style.visibility = "hidden";
     return;
@@ -486,7 +486,7 @@ function bjButtons(playing, canDouble, canSplit, offer) {
   $(".betbox[data-bet=blackjack]").style.visibility = playing ? "hidden" : "visible";
 }
 
-const OUTCOME = { blackjack: "Blackjack", win: "Gagné", push: "Égalité, mise rendue", lose: "Perdu", bust: "Dépassé" };
+const OUTCOME = { blackjack: "Blackjack", win: "Won", push: "Push, bet returned", lose: "Lost", bust: "Bust" };
 
 async function bjShow(s, initial) {
   if (initial) {
@@ -506,8 +506,8 @@ async function bjShow(s, initial) {
   if (s.done) {
     const won = ["win", "blackjack"].includes(s.outcome);
     const net = s.payout - s.bet;
-    const text = s.insured && s.dealer.length === 2 && s.dealer_total === 21 ? "Blackjack du croupier, l’assurance te rembourse"
-      : s.hands.length > 1 ? `Deux mains, ${net > 0 ? "+" : ""}${net ? fmt(net) : "mise rendue"}`
+    const text = s.insured && s.dealer.length === 2 && s.dealer_total === 21 ? "Dealer blackjack, insurance pays you back"
+      : s.hands.length > 1 ? `Two hands, ${net > 0 ? "+" : ""}${net ? fmt(net) : "bet returned"}`
       : `${OUTCOME[s.outcome]}${s.payout > s.bet ? `, +${fmt(s.payout)}` : ""}`;
     result($("#bj-result"), text, net > 0);
     if (won) { celebrate(s.payout, s.outcome === "blackjack" ? 1 : 0); sfx.win(s.outcome === "blackjack"); }
@@ -515,7 +515,7 @@ async function bjShow(s, initial) {
     setBalance(s.balance);
     busy = false;
   } else {
-    result($("#bj-result"), s.can_insure ? "Le croupier montre un As" : "");
+    result($("#bj-result"), s.can_insure ? "The dealer shows an ace" : "");
     bjButtons(true, s.can_double, s.can_split, s.can_insure ? s.bet : 0);
   }
 }
@@ -538,7 +538,7 @@ async function bj(action) {
     if (["double", "split", "insure"].includes(action) && !s.done) setBalance(s.balance);
     if (action === "state") busy = true;
     await bjShow(s, action === "deal" || action === "state");
-    if (action === "insure" && !s.done) result($("#bj-result"), "Pas de blackjack, assurance perdue");
+    if (action === "insure" && !s.done) result($("#bj-result"), "No blackjack, insurance lost");
     if (action === "state" && !s.done) busy = true;
   } catch (e) { toast(`<b>!</b> ${e.message}`, true); if (action === "deal") busy = false; }
   finally { $$("#blackjack button").forEach(b => b.disabled = false); }
@@ -553,7 +553,7 @@ $("#bj-decline").onclick = () => bj("decline");
 
 // mains séparées : chaque main a ses cartes, son total et son issue
 let splitDealt = [];
-const HAND_OUTCOME = { win: "gagnée", push: "égalité", lose: "perdue", bust: "dépassée", blackjack: "blackjack" };
+const HAND_OUTCOME = { win: "won", push: "push", lose: "lost", bust: "bust", blackjack: "blackjack" };
 async function renderSplit(s) {
   const el = $("#player-hand");
   if (!el.classList.contains("split")) {
@@ -591,7 +591,7 @@ addEventListener("hashchange", openFromHash);
 const minesBet = betbox("mines", 50);
 const mgrid = $("#mines-grid");
 let mCount = 3, MG = null;
-const fmtMult = m => "×" + m.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmtMult = m => "×" + m.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 mgrid.innerHTML = Array.from({ length: 25 }, (_, i) => `<button class="mtile" data-i="${i}" aria-label="Case ${i + 1}"></button>`).join("");
 $("#mines-count").innerHTML = [1, 3, 5, 10, 24].map(n => `<button class="chip${n === mCount ? " sel" : ""}" data-n="${n}">${n}</button>`).join("");
 $("#mines-count").onclick = e => {
@@ -603,9 +603,9 @@ function minesPaint(g) {
   MG = g && !g.done && !g.idle ? g : null;
   const playing = !!MG;
   $("#mines-mult").textContent = fmtMult(g && !g.idle ? g.multiplier : 1);
-  $("#mines-next").textContent = playing && g.next_multiplier ? `Case suivante ${fmtMult(g.next_multiplier)}` : " ";
+  $("#mines-next").textContent = playing && g.next_multiplier ? `Next tile ${fmtMult(g.next_multiplier)}` : " ";
   const go = $("#mines-go");
-  go.textContent = !playing ? "Jouer" : g.revealed.length ? `Encaisser ${fmt(g.cashout)}` : "Annuler";
+  go.textContent = !playing ? "Play" : g.revealed.length ? `Cash out ${fmt(g.cashout)}` : "Cancel";
   $(".betbox[data-bet=mines]").style.visibility = playing ? "hidden" : "visible";
   $(".mines-count").classList.toggle("locked", playing);
   mgrid.classList.toggle("live", playing);
@@ -617,21 +617,21 @@ async function flipTile(t, cls, glyph) {
   if (!REDUCE) await t.animate([{ transform: "rotateY(-90deg)" }, { transform: "rotateY(0)" }], { duration: 160, easing: "ease-out" }).finished;
 }
 
-function resetTiles() { $$(".mtile", mgrid).forEach(t => { t.className = "mtile"; t.textContent = ""; t.setAttribute("aria-label", `Case ${+t.dataset.i + 1}`); }); }
+function resetTiles() { $$(".mtile", mgrid).forEach(t => { t.className = "mtile"; t.textContent = ""; t.setAttribute("aria-label", `Tile ${+t.dataset.i + 1}`); }); }
 
 async function minesEnd(r) {
   const tiles = $$(".mtile", mgrid);
   for (const i of r.mines) {
     const t = tiles[i];
-    t.setAttribute("aria-label", `Case ${i + 1}, mine`);
+    t.setAttribute("aria-label", `Tile ${i + 1}, mine`);
     if (i === r.hit) continue;
     t.className = "mtile mine shown"; t.textContent = "●";
   }
   tiles.forEach(t => { if (!t.classList.contains("safe") && !t.classList.contains("mine")) t.classList.add("dim"); });
   const net = r.payout - r.bet;
-  if (r.safe === false) { result($("#mines-result"), "Mine, perdu"); }
+  if (r.safe === false) { result($("#mines-result"), "Mine, lost"); }
   else {
-    result($("#mines-result"), net > 0 ? `${fmtMult(r.multiplier)}, +${fmt(r.payout)}` : "Mise rendue", net > 0);
+    result($("#mines-result"), net > 0 ? `${fmtMult(r.multiplier)}, +${fmt(r.payout)}` : "Bet returned", net > 0);
     if (net > 0) { sfx.win(r.multiplier >= 5); celebrate(r.payout, r.multiplier >= 10 ? 2 : r.multiplier >= 3 ? 1 : 0); }
   }
   setBalance(r.balance);
@@ -662,7 +662,7 @@ mgrid.onclick = async e => {
     const r = await api("/api/play/mines", { action: "reveal", index: +t.dataset.i });
     if (r.safe) {
       await flipTile(t, "safe", "✻"); sfx.tick();
-      t.setAttribute("aria-label", `Case ${+t.dataset.i + 1}, sûre`);
+      t.setAttribute("aria-label", `Tile ${+t.dataset.i + 1}, safe`);
       if (r.done) await minesEnd(r); else minesPaint(r);
     } else {
       await flipTile(t, "mine hit", "●"); sfx.near();
@@ -720,16 +720,16 @@ async function crashDone(r) {
   if (r.payout > 0) {
     crashPaint(fmtMult(r.cashed_at), "cashed");
     drawCurve(t, r.cashed_at, "cashed");
-    result($("#crash-result"), `+${fmt(r.payout)} à ${fmtMult(r.cashed_at)}, crash à ${fmtMult(r.crash)}`, true);
+    result($("#crash-result"), `+${fmt(r.payout)} at ${fmtMult(r.cashed_at)}, crashed at ${fmtMult(r.crash)}`, true);
     sfx.win(r.cashed_at >= 5);
     celebrate(r.payout, r.cashed_at >= 10 ? 2 : r.cashed_at >= 3 ? 1 : 0);
   } else {
     crashPaint(fmtMult(r.crash), "crashed");
     drawCurve(Math.log(r.crash) / CRASH_SPEED, r.crash, "crashed");
-    result($("#crash-result"), `Crash à ${fmtMult(r.crash)}, perdu`);
+    result($("#crash-result"), `Crashed at ${fmtMult(r.crash)}, lost`);
     sfx.clack(); sfx.near();
   }
-  $("#crash-go").textContent = "Jouer";
+  $("#crash-go").textContent = "Play";
   $(".betbox[data-bet=crash]").style.visibility = "visible";
   $("#crash-auto").disabled = false;
   busy = false;
@@ -740,15 +740,15 @@ function crashRun(g) {
   CG = g; busy = true;
   crashT0 = performance.now() - g.elapsed * 1000;
   lastTenth = Math.floor(g.multiplier * 10);
-  $("#crash-go").textContent = "Encaisser";
+  $("#crash-go").textContent = "Cash out";
   $(".betbox[data-bet=crash]").style.visibility = "hidden";
   $("#crash-auto").disabled = true;
-  result($("#crash-result"), g.auto ? `Encaissement automatique à ${fmtMult(g.auto)}` : "");
+  result($("#crash-result"), g.auto ? `Auto cash-out at ${fmtMult(g.auto)}` : "");
   const frame = () => {
     if (!CG) return;
     const t = (performance.now() - crashT0) / 1000, m = crashMult(t);
     crashPaint(fmtMult(m), "live");
-    $("#crash-go").textContent = `Encaisser ${fmt(Math.floor(CG.bet * m))}`;
+    $("#crash-go").textContent = `Cash out ${fmt(Math.floor(CG.bet * m))}`;
     drawCurve(t, m);
     if (Math.floor(m * 10) > lastTenth) { lastTenth = Math.floor(m * 10); sfx.tick(); }
     crashRaf = requestAnimationFrame(frame);
@@ -787,15 +787,15 @@ function paintCrashLast(list = []) {
 new ResizeObserver(() => drawCurve(...lastDraw)).observe(csvg);
 api("/api/play/crash", { action: "state" }).then(g => { if (!g.idle && !g.done) crashRun(g); }).catch(() => {});
 
-/* ---------- Vidéo poker ---------- */
+/* ---------- Video poker ---------- */
 const pokerBet = betbox("poker", 25);
-const PAY = [["royal", "Quinte flush royale", 800], ["straight_flush", "Quinte flush", 50], ["four", "Carré", 25],
-  ["full", "Full", 9], ["flush", "Couleur", 6], ["straight", "Quinte", 4], ["three", "Brelan", 3],
-  ["two_pair", "Deux paires", 2], ["jacks", "Valets ou mieux", 1]];
+const PAY = [["royal", "Royal flush", 800], ["straight_flush", "Straight flush", 50], ["four", "Four of a kind", 25],
+  ["full", "Full house", 9], ["flush", "Flush", 6], ["straight", "Straight", 4], ["three", "Three of a kind", 3],
+  ["two_pair", "Two pair", 2], ["jacks", "Jacks or better", 1]];
 const phand = $("#poker-hand");
 let PG = null, held = new Set();
 $("#poker-pay").innerHTML = PAY.map(([k, n, m]) => `<li data-k="${k}"><span>${n}</span><b>${m}</b></li>`).join("");
-phand.innerHTML = Array.from({ length: 5 }, (_, i) => `<button class="pslot" data-i="${i}" aria-pressed="false"><div class="card back" role="img" aria-label="Carte cachée"></div><span class="hold">Gardée</span></button>`).join("");
+phand.innerHTML = Array.from({ length: 5 }, (_, i) => `<button class="pslot" data-i="${i}" aria-pressed="false"><div class="card back" role="img" aria-label="Face-down card"></div><span class="hold">Held</span></button>`).join("");
 
 function payHighlight(key, done) {
   $$("#poker-pay li").forEach(li => { li.classList.toggle("on", li.dataset.k === key); li.classList.toggle("won", done && li.dataset.k === key); });
@@ -814,7 +814,7 @@ async function pokerCards(cards, which) {
 
 function pokerPaint() {
   const playing = !!PG;
-  $("#poker-go").textContent = playing ? "Tirer" : "Distribuer";
+  $("#poker-go").textContent = playing ? "Draw" : "Deal";
   $(".betbox[data-bet=poker]").style.visibility = playing ? "hidden" : "visible";
   phand.classList.toggle("live", playing);
   $$(".pslot", phand).forEach(b => { const on = held.has(+b.dataset.i); b.classList.toggle("held", on); b.setAttribute("aria-pressed", on); });
@@ -827,11 +827,11 @@ $("#poker-go").onclick = async () => {
     if (!PG) {
       const r = await api("/api/play/poker", { action: "deal", bet: pokerBet() });
       setBalance(r.balance); held = new Set(); result($("#poker-result"), "");
-      $$(".pslot .card", phand).forEach(c => { c.outerHTML = `<div class="card back" role="img" aria-label="Carte cachée"></div>`; });
+      $$(".pslot .card", phand).forEach(c => { c.outerHTML = `<div class="card back" role="img" aria-label="Face-down card"></div>`; });
       PG = r; pokerPaint();
       await pokerCards(r.cards, [0, 1, 2, 3, 4]);
       payHighlight(r.rank, false);
-      result($("#poker-result"), r.rank_name || "Choisis les cartes à garder");
+      result($("#poker-result"), r.rank_name || "Pick the cards to hold");
     } else {
       const r = await api("/api/play/poker", { action: "draw", hold: [...held] });
       PG = null;
@@ -841,7 +841,7 @@ $("#poker-go").onclick = async () => {
       if (r.payout > 0) {
         result($("#poker-result"), `${r.rank_name}, +${fmt(r.payout)}`, r.payout > r.bet);
         if (r.payout > r.bet) { sfx.win(r.payout >= r.bet * 25); celebrate(r.payout, r.payout >= r.bet * 25 ? 2 : r.payout >= r.bet * 6 ? 1 : 0); }
-      } else result($("#poker-result"), "Rien");
+      } else result($("#poker-result"), "Nothing");
       setBalance(r.balance);
     }
   } catch (e) { toast(`<b>!</b> ${e.message}`, true); }
@@ -863,13 +863,13 @@ api("/api/play/poker", { action: "state" }).then(async g => {
   payHighlight(g.rank, false);
 }).catch(() => {});
 
-/* ================= La Maison ================= */
-const RARITY_CLASS = { commun: "r-commun", rare: "r-rare", "épique": "r-epique", "légendaire": "r-legendaire" };
+/* ================= The House ================= */
+const RARITY_CLASS = { common: "r-commun", rare: "r-rare", epic: "r-epique", legendary: "r-legendaire" };
 let pane = "boutique", shopCat = "boost", paneKey = "", prevRank = null, prevDone = null;
 
 function spinLabel() {
   const n = W?.boosts.free_spins || 0;
-  $("#spin").textContent = n > 0 ? `Tour offert (${n})` : "Lancer";
+  $("#spin").textContent = n > 0 ? `Free spin (${n})` : "Spin";
 }
 
 function claimable(w) {
@@ -897,12 +897,12 @@ function applyWallet(w) {
   setBadge("#badge-maison", c.missions + c.chests);
 
   if (prevRank !== null && r.index > prevRank) {
-    celebrate(0, 2, `Rang ${r.name}`);
-    toast(`<b>Rang ${r.name}</b> Coffre noir offert`);
+    celebrate(0, 2, `Rank ${r.name}`);
+    toast(`<b>Rank ${r.name}</b> free black chest`);
   }
   prevRank = r.index;
   const done = w.missions.filter(x => x.progress >= x.target).map(x => x.id);
-  if (prevDone && done.some(id => !prevDone.includes(id))) toast(`<b>Mission terminée</b>`);
+  if (prevDone && done.some(id => !prevDone.includes(id))) toast(`<b>Mission complete</b>`);
   prevDone = done;
 
   const key = JSON.stringify([pane, shopCat, w.owned, w.equipped, w.missions, w.missions_bonus, w.free_chests, r.index, w.balance >= 0]);
@@ -912,10 +912,10 @@ function applyWallet(w) {
 function itemState(it) {
   const owned = W.owned.includes(it.id);
   const cat = it.id.split(":")[0], name = it.id.split(":")[1];
-  if (it.cat !== "boost" && owned) return W.equipped[cat] === name ? ["Équipé", "equipped", true] : ["Équiper", "equip", false];
-  if (it.price === null) return ["Coffre", "", true];
-  if (W.rank.index < it.rank) return [`Rang ${SHOP.ranks[it.rank].name}`, "locked", true];
-  return [`${fmt(it.price)} jetons`, "buy", it.price > W.balance];
+  if (it.cat !== "boost" && owned) return W.equipped[cat] === name ? ["Equipped", "equipped", true] : ["Equip", "equip", false];
+  if (it.price === null) return ["Chest only", "", true];
+  if (W.rank.index < it.rank) return [`Rank ${SHOP.ranks[it.rank].name}`, "locked", true];
+  return [`${fmt(it.price)} chips`, "buy", it.price > W.balance];
 }
 
 function preview(it) {
@@ -939,9 +939,9 @@ function renderPane() {
   } else if (pane === "coffres") {
     el.innerHTML = `<div class="chests">${Object.entries(SHOP.chests).map(([k, c]) => {
       const free = W.free_chests[k] || 0, locked = W.rank.index < c.rank && !free;
-      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} offert${free > 1 ? "s" : ""}` : fmt(c.price)}</span></div>
+      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} free` : fmt(c.price)}</span></div>
         <ul class="odds">${c.odds.map(o => `<li><span class="dotr ${RARITY_CLASS[o.rarity]}"></span>${o.rarity[0].toUpperCase() + o.rarity.slice(1)}<span class="muted">${o.pct} %</span></li>`).join("")}</ul>
-        <button class="primary" data-chest="${k}" ${locked || (!free && c.price > W.balance) ? "disabled" : ""}>${locked ? `Rang ${SHOP.ranks[c.rank].name}` : free ? "Ouvrir, offert" : "Ouvrir"}</button></article>`;
+        <button class="primary" data-chest="${k}" ${locked || (!free && c.price > W.balance) ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[c.rank].name}` : free ? "Open, free" : "Open"}</button></article>`;
     }).join("")}</div>`;
   } else if (pane === "missions") {
     const all = W.missions.every(m => m.claimed);
@@ -949,17 +949,17 @@ function renderPane() {
       const done = m.progress >= m.target;
       return `<li class="${m.claimed ? "claimed" : done ? "done" : ""}"><div><b>${m.label}</b><div class="bar"><i style="width:${Math.min(100, m.progress / m.target * 100)}%"></i></div></div>
         <span class="muted">${fmt(m.progress)} / ${fmt(m.target)}</span>
-        <button class="${done && !m.claimed ? "primary" : "ghost"}" data-claim="${m.id}" ${!done || m.claimed ? "disabled" : ""}>${m.claimed ? "Réclamé" : `+${fmt(m.reward)}`}</button></li>`;
+        <button class="${done && !m.claimed ? "primary" : "ghost"}" data-claim="${m.id}" ${!done || m.claimed ? "disabled" : ""}>${m.claimed ? "Claimed" : `+${fmt(m.reward)}`}</button></li>`;
     }).join("")}
-      <li class="bonus ${W.missions_bonus ? "claimed" : ""}"><div><b>Tout terminer</b></div><span></span>
-        <button class="${all && !W.missions_bonus ? "primary" : "ghost"}" data-claim="bonus" ${!all || W.missions_bonus ? "disabled" : ""}>${W.missions_bonus ? "Réclamé" : "Coffre"}</button></li></ul>`;
+      <li class="bonus ${W.missions_bonus ? "claimed" : ""}"><div><b>Complete them all</b></div><span></span>
+        <button class="${all && !W.missions_bonus ? "primary" : "ghost"}" data-claim="bonus" ${!all || W.missions_bonus ? "disabled" : ""}>${W.missions_bonus ? "Claimed" : "Chest"}</button></li></ul>`;
   } else if (pane === "compte") {
     renderAccount(el);
   } else {
     el.innerHTML = `<ol class="ranks">${SHOP.ranks.map((r, i) => `
       <li class="${i === W.rank.index ? "current" : i < W.rank.index ? "past" : ""}"><span class="rk">${r.name}</span>
-        <span class="muted">${i ? fmt(r.at) + " misés" : "Départ"}</span><span>Claude +${r.claude_bonus} %</span>
-        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} à miser avant ${W.rank.next}</span></div>` : ""}</li>`).join("")}</ol>`;
+        <span class="muted">${i ? fmt(r.at) + " wagered" : "Start"}</span><span>AI +${r.claude_bonus}%</span>
+        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} more to wager for ${W.rank.next}</span></div>` : ""}</li>`).join("")}</ol>`;
   }
 }
 
@@ -975,14 +975,14 @@ $("#pane").addEventListener("click", async e => {
       const it = SHOP.catalog.find(i => i.id === t.dataset.id);
       const r = await api("/api/shop/buy", { id: it.id });
       setBalance(r.balance);
-      toast(`<b>${it.name}</b> ${it.cat === "boost" ? "activé" : "ajouté à ta collection"}`);
+      toast(`<b>${it.name}</b> ${it.cat === "boost" ? "activated" : "added to your collection"}`);
       if (!REDUCE) celebrate(0, 0, it.name);
     } else if (t.dataset.act === "equip") {
       await api("/api/shop/equip", { id: t.dataset.id });
     } else if (t.dataset.claim) {
       const r = await api("/api/missions/claim", { id: t.dataset.claim });
       setBalance(r.balance);
-      celebrate(0, 1, t.dataset.claim === "bonus" ? "Coffre offert" : "Mission");
+      celebrate(0, 1, t.dataset.claim === "bonus" ? "Free chest" : "Mission");
     } else if (t.dataset.chest) {
       return openChest(t.dataset.chest);
     }
@@ -990,22 +990,22 @@ $("#pane").addEventListener("click", async e => {
   await poll(); renderPane();
 });
 
-/* ---------- Compte (version en ligne) ---------- */
+/* ---------- Account (online version) ---------- */
 let setupCmd = null, inviteUrl = null;
-const copyBox = (id, text) => `<div class="copybox"><code id="${id}">${esc(text)}</code><button class="mini" data-copy="${id}">Copier</button></div>`;
+const copyBox = (id, text) => `<div class="copybox"><code id="${id}">${esc(text)}</code><button class="mini" data-copy="${id}">Copy</button></div>`;
 function renderAccount(el) {
   el.innerHTML = `<div class="account">
     <section class="account-head"><h3>${esc(ME.pseudo)}</h3>
-      <div class="row"><button class="ghost" data-acc="logout">Se déconnecter</button><button class="ghost danger" data-acc="delete">Supprimer mon compte</button></div></section>
-    <section><h3>Brancher ton IA</h3>
+      <div class="row"><button class="ghost" data-acc="logout">Sign out</button><button class="ghost danger" data-acc="delete">Delete my account</button></div></section>
+    <section><h3>Plug in your AI</h3>
       ${setupCmd
-        ? `<p class="muted">Colle cette commande dans un terminal, c'est tout.</p>${copyBox("acc-cmd", setupCmd)}<p class="muted small">Valable 15 minutes, une seule fois. macOS ou Linux, avec Python 3.</p>`
-        : `<p class="muted">Claude Code ou OpenCode. Seul le type d'événement part vers le casino, jamais tes messages ni ton code.</p><button class="primary" data-acc="setup">Brancher mon IA</button>`}
+        ? `<p class="muted">Paste this command in a terminal, that's it.</p>${copyBox("acc-cmd", setupCmd)}<p class="muted small">Valid for 15 minutes, once. Linux or macOS, with Python 3.</p>`
+        : `<p class="muted">Claude Code or OpenCode. Only the event type reaches the casino, never your prompts or your code.</p><button class="primary" data-acc="setup">Plug in my AI</button>`}
     </section>
-    ${ME.admin ? `<section><h3>Inviter un collègue</h3>
+    ${ME.admin ? `<section><h3>Invite a colleague</h3>
       ${inviteUrl
-        ? `${copyBox("acc-inv", inviteUrl)}<p class="muted small">Envoie-lui ce lien. Il marche une seule fois, pendant 7 jours.</p><button class="ghost" data-acc="invite">Un autre lien</button>`
-        : `<button class="primary" data-acc="invite">Créer un lien d'invitation</button>`}
+        ? `${copyBox("acc-inv", inviteUrl)}<p class="muted small">Send them this link. It works once, for 7 days.</p><button class="ghost" data-acc="invite">Another link</button>`
+        : `<button class="primary" data-acc="invite">Create an invite link</button>`}
     </section>` : ""}
   </div>`;
 }
@@ -1017,7 +1017,7 @@ $("#pane").addEventListener("click", async e => {
   try {
     if (t.dataset.copy) {
       await navigator.clipboard.writeText($("#" + t.dataset.copy).textContent);
-      t.textContent = "Copié";
+      t.textContent = "Copied";
       return;
     }
     if (t.dataset.acc === "setup") {
@@ -1034,7 +1034,7 @@ $("#pane").addEventListener("click", async e => {
       return location.reload();
     }
     if (t.dataset.acc === "delete") {
-      const typed = prompt(`Tout ton compte sera effacé : solde, objets, historique, place au classement. Tape ton pseudo (${ME.pseudo}) pour confirmer.`);
+      const typed = prompt(`Your whole account will be erased: balance, items, history, leaderboard spot. Type your nickname (${ME.pseudo}) to confirm.`);
       if (typed === null) return;
       await api("/api/account/delete", { confirm: typed.trim() });
       return location.reload();
@@ -1042,21 +1042,21 @@ $("#pane").addEventListener("click", async e => {
   } catch (err) { toast(`<b>!</b> ${esc(err.message)}`, true); }
 }, true);
 
-/* ---------- Classement en direct (version en ligne) ---------- */
-const GAME_FR = { slots: "à la machine", roulette: "à la roulette", blackjack: "au blackjack", poker: "au poker",
-  mines: "aux Mines", crash: "au Crash", "shop/chest": "dans un coffre" };
+/* ---------- Live leaderboard (online version) ---------- */
+const GAME_NAME = { slots: "on the slots", roulette: "at roulette", blackjack: "at blackjack", poker: "at poker",
+  mines: "at Mines", crash: "at Crash", "shop/chest": "in a chest" };
 let lastFeed = null;
 
 function renderBoard(b) {
   $("#lboard").innerHTML = b.players.map((p, i) => `<li class="${ME && p.id === ME.id ? "me" : ""}">
     <span class="pos">${i + 1}</span><span class="who"><b>${esc(p.pseudo)}</b><span class="muted">${esc(p.rank)}</span></span>
     <span class="bal">${fmt(p.balance)}</span></li>`).join("");
-  $("#feed").innerHTML = b.feed.length ? b.feed.map(f => `<li><b>${esc(f.pseudo)}</b> +${fmt(f.amount)} ${GAME_FR[f.game] || ""}
-    <span class="muted">${new Date(f.ts * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span></li>`).join("")
-    : `<li class="muted">Personne n'a encore gagné gros.</li>`;
+  $("#feed").innerHTML = b.feed.length ? b.feed.map(f => `<li><b>${esc(f.pseudo)}</b> +${fmt(f.amount)} ${GAME_NAME[f.game] || ""}
+    <span class="muted">${new Date(f.ts * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></li>`).join("")
+    : `<li class="muted">Nobody has won big yet.</li>`;
   const top = b.feed[0];
   if (top && lastFeed !== null && top.ts > lastFeed && top.pseudo !== ME?.pseudo) {
-    toast(`<b>${esc(top.pseudo)}</b> vient de gagner ${fmt(top.amount)} ${GAME_FR[top.game] || ""}`);
+    toast(`<b>${esc(top.pseudo)}</b> just won ${fmt(top.amount)} ${GAME_NAME[top.game] || ""}`);
   }
   if (top) lastFeed = Math.max(lastFeed ?? 0, top.ts);
   else lastFeed ??= 0;
@@ -1112,11 +1112,11 @@ async function openChest(kind) {
   const rv = $("#reveal");
   rv.textContent = r.reward.label; rv.className = "reveal " + RARITY_CLASS[r.reward.rarity];
   if (!REDUCE) rv.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 500, easing: "cubic-bezier(.3,1.6,.5,1)" });
-  celebrate(0, { commun: -1, rare: 0, "épique": 1, "légendaire": 3 }[r.reward.rarity] ?? 0, r.reward.label);
-  if (r.reward.rarity === "légendaire") sfx.jackpot(); else if (r.reward.rarity !== "commun") sfx.win(r.reward.rarity === "épique");
+  celebrate(0, { common: -1, rare: 0, epic: 1, legendary: 3 }[r.reward.rarity] ?? 0, r.reward.label);
+  if (r.reward.rarity === "legendary") sfx.jackpot(); else if (r.reward.rarity !== "common") sfx.win(r.reward.rarity === "epic");
   await poll();
   const c = SHOP.chests[kind], free = W.free_chests[kind] || 0;
-  $("#op-again").textContent = free ? "Ouvrir le suivant" : `Rouvrir (${fmt(c.price)})`;
+  $("#op-again").textContent = free ? "Open the next one" : `Open another (${fmt(c.price)})`;
   $("#op-again").disabled = !free && c.price > balance;
   $("#op-close").disabled = false;
   busy = false;

@@ -1,5 +1,5 @@
-// Porte d'entrée : en ligne, il faut une session (ou un lien d'invitation) avant de charger le casino.
-// En local, /api/me n'existe pas et le casino se charge directement.
+// Entry gate: online, a session (or an invite link) is required before the casino loads.
+// Locally, /api/me does not exist and the casino loads straight away.
 (async () => {
   const gate = document.getElementById("gate");
   let online = false, me = null;
@@ -10,7 +10,7 @@
       const d = await r.json();
       if (d.id) me = d;
     }
-  } catch { /* hors ligne : on laisse le casino gérer */ }
+  } catch { /* offline: let the casino handle it */ }
   window.CASINO = { online, me };
 
   const join = location.hash.startsWith("#join=") ? location.hash.slice(6) : null;
@@ -23,21 +23,21 @@
 
   gate.classList.remove("hidden");
   document.body.classList.add("gated");
-  // un lien d'invitation collé dans un onglet déjà ouvert ne recharge pas la page tout seul
+  // an invite link pasted into an open tab does not reload the page by itself
   addEventListener("hashchange", () => { if (location.hash.startsWith("#join=")) location.reload(); });
   const text = gate.querySelector(".gate-text"), form = gate.querySelector("form"), err = gate.querySelector(".gate-error");
-  if (join) history.replaceState(null, "", location.pathname); // le code ne reste ni dans l'adresse ni dans l'historique
+  if (join) history.replaceState(null, "", location.pathname); // the code stays neither in the address bar nor in the history
   if (join && me) {
-    text.textContent = `Tu es déjà connecté en tant que ${me.pseudo}.`;
+    text.textContent = `You are already signed in as ${me.pseudo}.`;
     form.remove();
     const go = document.createElement("a");
-    go.href = "/"; go.className = "primary"; go.textContent = "Entrer";
+    go.href = "/"; go.className = "primary"; go.textContent = "Enter";
     gate.querySelector(".gate-box").append(go);
     return;
   }
-  // inscription avec une invitation, sinon connexion
-  text.textContent = join ? "Choisis ton pseudo et ton mot de passe. Ils te serviront à revenir, sur n'importe quel appareil."
-    : "Connecte-toi. Pas encore de compte ? Il faut un lien d'invitation.";
+  // sign up with an invite, otherwise sign in
+  text.textContent = join ? "Pick a nickname and a password. You will use them to come back, from any device."
+    : "Sign in. No account yet? You need an invite link.";
   form.password.autocomplete = join ? "new-password" : "current-password";
   form.pseudo.focus();
   form.onsubmit = async e => {
@@ -50,7 +50,7 @@
       const r = await fetch(join ? "/api/join" : "/api/login", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body) });
       const d = await r.json();
-      if (!r.ok) throw new Error(d.error || "Erreur");
+      if (!r.ok) throw new Error(d.error || "Error");
       if (join) location.replace("/#compte");
       location.reload();
     } catch (x) {

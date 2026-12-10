@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,22 +13,22 @@
   <h1 id="title"></h1>
   <div class="rules" id="rules" popover></div>
   <div class="balance">
-    <span class="label muted">Solde</span>
+    <span class="label muted">Balance</span>
     <span id="balance" aria-live="off">…</span>
-    <button class="ghost rules-btn" id="rules-btn" popovertarget="rules">Règles</button>
+    <button class="ghost rules-btn" id="rules-btn" popovertarget="rules">Rules</button>
   </div>
 </section>
 
 <main>
-  <section class="game active" id="slots" data-title="Machine">
-    <div class="jackpot"><span class="label muted">Jackpot</span><b id="jackpot">5 000</b></div>
+  <section class="game active" id="slots" data-title="Slots">
+    <div class="jackpot"><span class="label muted">Jackpot</span><b id="jackpot">5,000</b></div>
     <div class="reels" aria-hidden="true"><div class="reel"></div><div class="reel"></div><div class="reel"></div></div>
     <p class="result" id="slots-result" aria-live="polite">&nbsp;</p>
     <div class="controls">
-      <div class="betbox" data-bet="slots" role="group" aria-label="Mise"></div>
+      <div class="betbox" data-bet="slots" role="group" aria-label="Bet"></div>
       <div class="row slot-actions">
         <button class="ghost" id="auto" aria-pressed="false">Auto</button>
-        <button class="primary" id="spin">Lancer</button>
+        <button class="primary" id="spin">Spin</button>
       </div>
     </div>
   </section>
@@ -39,14 +39,14 @@
     <div class="roulette-table">
     <p class="result" id="roulette-result" aria-live="polite">&nbsp;</p>
     <div class="board" id="board"></div>
-    <div class="last-numbers" id="last-numbers" aria-label="Derniers numéros"></div>
+    <div class="last-numbers" id="last-numbers" aria-label="Last numbers"></div>
     <div class="controls">
       <div class="chips" id="roulette-chips"></div>
       <div class="row">
-        <span class="label muted">Mise <b id="roulette-total">0</b></span>
-        <button class="ghost" id="roulette-clear">Effacer</button>
-        <button class="ghost" id="roulette-repeat">Rejouer</button>
-        <button class="primary" id="roulette-spin">Lancer</button>
+        <span class="label muted">Bet <b id="roulette-total">0</b></span>
+        <button class="ghost" id="roulette-clear">Clear</button>
+        <button class="ghost" id="roulette-repeat">Repeat</button>
+        <button class="primary" id="roulette-spin">Spin</button>
       </div>
     </div>
     </div>
@@ -55,16 +55,16 @@
 
   <section class="game" id="mines" data-title="Mines">
     <div class="mines-layout">
-      <div class="mines-grid" id="mines-grid" role="grid" aria-label="Grille des mines"></div>
+      <div class="mines-grid" id="mines-grid" role="grid" aria-label="Mines grid"></div>
       <div class="mines-side">
-        <div class="jackpot"><span class="label muted">Multiplicateur</span><b id="mines-mult">×1,00</b></div>
+        <div class="jackpot"><span class="label muted">Multiplier</span><b id="mines-mult">×1.00</b></div>
         <p class="label muted" id="mines-next">&nbsp;</p>
-        <div class="mines-count" role="group" aria-label="Nombre de mines">
+        <div class="mines-count" role="group" aria-label="Number of mines">
           <span class="label muted">Mines</span>
           <div class="chips" id="mines-count"></div>
         </div>
-        <div class="betbox" data-bet="mines" role="group" aria-label="Mise"></div>
-        <button class="primary" id="mines-go">Jouer</button>
+        <div class="betbox" data-bet="mines" role="group" aria-label="Bet"></div>
+        <button class="primary" id="mines-go">Play</button>
         <p class="result" id="mines-result" aria-live="polite">&nbsp;</p>
       </div>
     </div>
@@ -75,98 +75,98 @@
       <svg id="crash-svg" aria-hidden="true"></svg>
       <div class="crash-mult" id="crash-mult" aria-live="off">×1,00</div>
     </div>
-    <div class="last-numbers crash-last" id="crash-last" aria-label="Derniers crashs"></div>
+    <div class="last-numbers crash-last" id="crash-last" aria-label="Last crashes"></div>
     <p class="result" id="crash-result" aria-live="polite">&nbsp;</p>
     <div class="controls">
-      <div class="betbox" data-bet="crash" role="group" aria-label="Mise"></div>
+      <div class="betbox" data-bet="crash" role="group" aria-label="Bet"></div>
       <div class="row">
-        <label class="auto-field" for="crash-auto">Auto ×<input id="crash-auto" type="text" inputmode="decimal" autocomplete="off" placeholder="2,00"></label>
-        <button class="primary" id="crash-go">Jouer</button>
+        <label class="auto-field" for="crash-auto">Auto ×<input id="crash-auto" type="text" inputmode="decimal" autocomplete="off" placeholder="2.00"></label>
+        <button class="primary" id="crash-go">Play</button>
       </div>
     </div>
   </section>
 
   <section class="game" id="poker" data-title="Poker">
     <div class="poker-layout">
-      <ol class="paytable" id="poker-pay" aria-label="Table des gains"></ol>
+      <ol class="paytable" id="poker-pay" aria-label="Paytable"></ol>
       <div class="poker-main">
-        <div class="poker-hand" id="poker-hand" role="group" aria-label="Ta main"></div>
+        <div class="poker-hand" id="poker-hand" role="group" aria-label="Your hand"></div>
         <p class="result" id="poker-result" aria-live="polite">&nbsp;</p>
       </div>
     </div>
     <div class="controls">
-      <div class="betbox" data-bet="poker" role="group" aria-label="Mise"></div>
-      <button class="primary" id="poker-go">Distribuer</button>
+      <div class="betbox" data-bet="poker" role="group" aria-label="Bet"></div>
+      <button class="primary" id="poker-go">Deal</button>
     </div>
   </section>
 
-  <section class="game" id="classement" data-title="Classement">
+  <section class="game" id="classement" data-title="Leaderboard">
     <div class="board-layout">
-      <ol class="lboard" id="lboard" aria-label="Classement des joueurs"></ol>
+      <ol class="lboard" id="lboard" aria-label="Player leaderboard"></ol>
       <div class="feed-box">
-        <p class="label muted">Gros gains</p>
+        <p class="label muted">Big wins</p>
         <ul class="feed" id="feed"></ul>
       </div>
     </div>
   </section>
 
-  <section class="game" id="maison" data-title="Maison">
+  <section class="game" id="maison" data-title="House">
     <div class="maison">
       <div class="subnav" role="tablist">
-        <button class="sub active" data-pane="boutique">Boutique</button>
-        <button class="sub" data-pane="coffres">Coffres <i class="badge hidden" id="badge-coffres"></i></button>
+        <button class="sub active" data-pane="boutique">Shop</button>
+        <button class="sub" data-pane="coffres">Chests <i class="badge hidden" id="badge-coffres"></i></button>
         <button class="sub" data-pane="missions">Missions <i class="badge hidden" id="badge-missions"></i></button>
-        <button class="sub" data-pane="themes">Thèmes</button>
-        <button class="sub" data-pane="collection">Dos de cartes</button>
-        <button class="sub" data-pane="rangs">Rangs</button>
-        <button class="sub hidden" data-pane="compte" data-online>Compte</button>
+        <button class="sub" data-pane="themes">Themes</button>
+        <button class="sub" data-pane="collection">Card backs</button>
+        <button class="sub" data-pane="rangs">Ranks</button>
+        <button class="sub hidden" data-pane="compte" data-online>Account</button>
       </div>
       <div class="pane" id="pane" aria-live="polite"></div>
     </div>
   </section>
 
   <section class="game" id="blackjack" data-title="Blackjack">
-    <div class="hand-label">Croupier <span id="dealer-total"></span></div>
+    <div class="hand-label">Dealer <span id="dealer-total"></span></div>
     <div class="shoe" aria-hidden="true"></div>
     <div class="hand" id="dealer-hand"></div>
     <div class="hand" id="player-hand"></div>
-    <div class="hand-label">Vous <span id="player-total"></span></div>
+    <div class="hand-label">You <span id="player-total"></span></div>
     <p class="result" id="bj-result" aria-live="polite">&nbsp;</p>
     <div class="controls">
-      <div class="betbox" data-bet="blackjack" role="group" aria-label="Mise"></div>
+      <div class="betbox" data-bet="blackjack" role="group" aria-label="Bet"></div>
       <div class="row">
-        <button class="primary" id="bj-deal">Distribuer</button>
-        <button class="ghost hidden" id="bj-hit">Tirer</button>
-        <button class="ghost hidden" id="bj-stand">Rester</button>
-        <button class="primary hidden" id="bj-double">Doubler</button>
-        <button class="ghost hidden" id="bj-split">Séparer</button>
-        <button class="ghost hidden" id="bj-decline">Non merci</button>
-        <button class="primary hidden" id="bj-insure">Assurance</button>
+        <button class="primary" id="bj-deal">Deal</button>
+        <button class="ghost hidden" id="bj-hit">Hit</button>
+        <button class="ghost hidden" id="bj-stand">Stand</button>
+        <button class="primary hidden" id="bj-double">Double</button>
+        <button class="ghost hidden" id="bj-split">Split</button>
+        <button class="ghost hidden" id="bj-decline">No thanks</button>
+        <button class="primary hidden" id="bj-insure">Insurance</button>
       </div>
     </div>
   </section>
 </main>
 
-<nav aria-label="Jeux">
-  <button class="tab active" data-game="slots" aria-pressed="true">Machine</button>
+<nav aria-label="Games">
+  <button class="tab active" data-game="slots" aria-pressed="true">Slots</button>
   <button class="tab" data-game="roulette" aria-pressed="false">Roulette</button>
   <button class="tab" data-game="blackjack" aria-pressed="false">Blackjack</button>
   <button class="tab" data-game="poker" aria-pressed="false">Poker</button>
   <button class="tab" data-game="mines" aria-pressed="false">Mines</button>
   <button class="tab" data-game="crash" aria-pressed="false">Crash</button>
-  <button class="tab hidden" data-game="classement" data-online aria-pressed="false">Classement</button>
-  <button class="tab" data-game="maison" aria-pressed="false">Maison <i class="badge hidden" id="badge-maison"></i></button>
-  <button class="tab sound" id="sound" aria-pressed="true" aria-label="Son">Son</button>
+  <button class="tab hidden" data-game="classement" data-online aria-pressed="false">Leaderboard</button>
+  <button class="tab" data-game="maison" aria-pressed="false">House <i class="badge hidden" id="badge-maison"></i></button>
+  <button class="tab sound" id="sound" aria-pressed="true" aria-label="Sound">Sound</button>
 </nav>
 <div class="toasts" id="toasts" role="status"></div>
 <div class="fx" id="fx" aria-hidden="true"></div>
-<div class="opening hidden" id="opening" role="dialog" aria-modal="true" aria-label="Ouverture du coffre">
+<div class="opening hidden" id="opening" role="dialog" aria-modal="true" aria-label="Opening a chest">
   <p class="label" id="op-title"></p>
   <div class="window"><div class="tape" id="tape"></div><div class="marker"></div></div>
   <p class="reveal" id="reveal" aria-live="assertive">&nbsp;</p>
   <div class="row op-actions">
-    <button class="ghost" id="op-close">Fermer</button>
-    <button class="primary" id="op-again">Rouvrir</button>
+    <button class="ghost" id="op-close">Close</button>
+    <button class="primary" id="op-again">Open another</button>
   </div>
 </div>
 <div class="gate hidden" id="gate">
@@ -174,11 +174,11 @@
     <h1>Prompt <span>&amp;</span> Gambling</h1>
     <p class="gate-text"></p>
     <form>
-      <label for="pseudo" class="label muted">Pseudo</label>
+      <label for="pseudo" class="label muted">Nickname</label>
       <input id="pseudo" name="pseudo" required minlength="2" maxlength="20" spellcheck="false" autocomplete="username">
-      <label for="password" class="label muted">Mot de passe</label>
+      <label for="password" class="label muted">Password</label>
       <input id="password" name="password" type="password" required minlength="8" maxlength="200">
-      <button class="primary" type="submit">Entrer</button>
+      <button class="primary" type="submit">Enter</button>
     </form>
     <p class="gate-error" role="alert"></p>
   </div>
