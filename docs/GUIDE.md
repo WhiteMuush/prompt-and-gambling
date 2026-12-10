@@ -128,12 +128,15 @@ node scripts/admin.mjs invite "Name"       # single-use invite link
 node scripts/admin.mjs players             # players and whether their AI is connected
 node scripts/admin.mjs password <id>       # forgotten password: gives a temporary one
 node scripts/admin.mjs revoke <id>         # cuts all access for a player
+node scripts/admin.mjs reset               # new season: every account back to 0 tokens and 5 free spins
 ```
+
+Online, every player starts with 0 tokens and 5 free spins: the rest comes from their AI.
 
 ### Tests
 
 ```sh
 npm test                                 # game engine (53 tests)
 npx wrangler dev --port 8788 &           # local server, with ADMIN_TOKEN in .dev.vars
-node test/e2e.mjs                        # 20 end-to-end checks, security included
+node test/e2e.mjs                        # 21 end-to-end checks, security included
 ```

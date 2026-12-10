@@ -6,6 +6,7 @@
 //   node scripts/admin.mjs invites             lists the invites
 //   node scripts/admin.mjs password <id>       new temporary password (forgotten password)
 //   node scripts/admin.mjs revoke <id>         cuts all access for a player
+//   node scripts/admin.mjs reset               every account back to 0 tokens and 5 free spins
 // The admin secret is read from ~/.config/prompt-and-gambling/admin.json : { "url": "...", "token": "..." }
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -45,6 +46,9 @@ if (cmd === "invite" || cmd === "invite-admin") {
 } else if (cmd === "revoke" && arg) {
   const r = await call(`/admin/players/${arg}/revoke`, {});
   console.log(`${r.pseudo} no longer has access to the casino.`);
+} else if (cmd === "reset") {
+  const r = await call("/admin/reset", {});
+  for (const p of r) console.log(`${p.pseudo.padEnd(20)} ${p.balance} tokens  ${p.rank}`);
 } else {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 10).join("\n").replace(/^\/\/ ?/gm, ""));
+  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 11).join("\n").replace(/^\/\/ ?/gm, ""));
 }

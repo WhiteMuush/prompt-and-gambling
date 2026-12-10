@@ -51,6 +51,11 @@ export class Lobby extends DurableObject {
     this.broadcast(this.snapshot());
   }
 
+  clearFeed() {
+    this.sql.exec("DELETE FROM feed");
+    this.broadcast(this.snapshot());
+  }
+
   board() {
     return this.snapshot();
   }

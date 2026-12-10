@@ -63,13 +63,22 @@ export class Player extends DurableObject {
 
   setup(id, pseudo) {
     this.put("profile", { id, pseudo });
+    if (!this.get("wallet")) this.put("wallet", C.startWallet());
+  }
+
+  // season reset by the admin: everything back to the starting wallet
+  reset() {
+    const before = this.load().balance, w = C.startWallet();
+    this.save(w, "reset", before);
+    this.publish(w, null);
+    return this.summary(w);
   }
 
   wallet(since) {
     const w = this.load();
     const missionsBefore = w.missions.date;
     const out = C.publicWallet(w, since);
-    if (w.missions.date !== missionsBefore) this.save(w, "jour", w.balance);
+    if (w.missions.date !== missionsBefore) this.save(w, "day", w.balance);
     return out;
   }
 
@@ -135,7 +144,7 @@ export class Player extends DurableObject {
       this.pending = null;
       if (!p) return;
       this.lastSent = p;
-      try { await lobby.update(p.id, p.data, h); } catch (e) { console.error("salon injoignable", e.message); }
+      try { await lobby.update(p.id, p.data, h); } catch (e) { console.error("lobby unreachable", e.message); }
     }
   }
 

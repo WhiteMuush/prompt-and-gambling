@@ -29,7 +29,11 @@ async function newPlayer(pseudo) {
   const inv = await admin("/admin/invites", { label: pseudo });
   const r = await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo, password: PW } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
-  return { cookie: r.setCookie.split(";")[0], url: inv.data.url };
+  const cookie = r.setCookie.split(";")[0];
+  // players start with no tokens: one AI reply (daily bonus included) funds the bets below
+  const t = await setupToken(cookie);
+  await req("/api/earn", { method: "POST", origin: null, body: { event: "Stop", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
+  return { cookie, url: inv.data.url };
 }
 
 const a = `Alice${uniq()}`, b = `Bob${uniq()}`;
@@ -60,6 +64,29 @@ await check("nickname taken or invalid", async () => {
   assert.equal((await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: "<script>", password: PW } })).status, 400);
   // the invite stays usable after a refusal
   assert.equal((await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: b, password: PW } })).status, 200);
+});
+
+await check("start with 0 tokens and 5 free spins, admin season reset", async () => {
+  const inv = await admin("/admin/invites", { label: "fresh" });
+  const r = await req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo: `Fresh${uniq()}`, password: PW } });
+  const cookie = r.setCookie.split(";")[0];
+  let w = (await req("/api/wallet", { cookie })).data;
+  assert.equal(w.balance, 0);
+  assert.equal(w.boosts.free_spins, 5);
+  const spin = await req("/api/play/slots", { method: "POST", body: { free: true }, cookie });
+  assert.equal(spin.status, 200);
+  assert.equal(spin.data.balance, spin.data.payout);
+  if (spin.data.balance < 10) assert.equal((await req("/api/play/slots", { method: "POST", body: { bet: 10 }, cookie })).status, 400);
+  const reset = await admin("/admin/reset", {});
+  assert.equal(reset.status, 200);
+  assert.ok(reset.data.every(p => p.balance === 0));
+  w = (await req("/api/wallet", { cookie })).data;
+  assert.equal(w.balance, 0);
+  assert.equal(w.boosts.free_spins, 5);
+  assert.equal(w.wagered_total, 0);
+  // fund A again for the next checks
+  const t = await setupToken(A.cookie);
+  await req("/api/earn", { method: "POST", origin: null, body: { event: "Stop", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
 });
 
 await check("without a session: nothing is reachable", async () => {

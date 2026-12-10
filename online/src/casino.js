@@ -69,6 +69,15 @@ export function defaultWallet() {
   };
 }
 
+// online start: no tokens, five free spins to get going
+export const START_FREE_SPINS = 5;
+export function startWallet() {
+  const w = defaultWallet();
+  w.balance = 0;
+  w.boosts.free_spins = START_FREE_SPINS;
+  return w;
+}
+
 export function normalize(w) {
   const d = defaultWallet();
   for (const k of Object.keys(d)) if (!(k in w)) w[k] = d[k];
