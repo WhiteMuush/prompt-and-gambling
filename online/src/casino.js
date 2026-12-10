@@ -154,9 +154,10 @@ export const POT_MIN = 10;
 // boosts are capped below their price, so no bet size makes them profitable
 export const LUCKY_MAX = 600, INSURANCE_MAX = 500, JACKPOT_FULL_BET = 100;
 
-export function stake(w, amount) {
+// max is the bet ceiling for games; shop prices pass Infinity, they are not bets
+export function stake(w, amount, max = MAX_BET) {
   if (!isInt(amount) || amount <= 0) throw new BetError("Invalid bet");
-  if (amount > MAX_BET) throw new BetError(`Maximum bet is ${MAX_BET.toLocaleString("en-US")}`);
+  if (amount > max) throw new BetError(`Maximum bet is ${MAX_BET.toLocaleString("en-US")}`);
   if (amount > w.balance) throw new BetError("Not enough tokens");
   w.balance -= amount;
 }
@@ -694,7 +695,7 @@ function shopBuy(w, body) {
   if (!item || item.price === null || !Object.hasOwn(ITEMS, body.id)) throw new BetError("Item not found");
   if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
   if (item.cat !== "boost" && w.owned.includes(item.id)) throw new BetError("Already in your collection");
-  if (item.price > 0) stake(w, item.price);
+  if (item.price > 0) stake(w, item.price, Infinity);
   if (item.cat === "boost") grant(w, item.id, 1);
   else {
     w.owned.push(item.id);
@@ -719,7 +720,7 @@ function shopChest(w, body) {
   if ((w.free_chests[kind] || 0) > 0) w.free_chests[kind] -= 1;
   else {
     if (rankOf(w).index < chest.rank) throw new BetError(`Rank ${RANKS[chest.rank][0]} required`);
-    stake(w, chest.price);
+    stake(w, chest.price, Infinity);
     paid = chest.price;
   }
   const table = chest.table;

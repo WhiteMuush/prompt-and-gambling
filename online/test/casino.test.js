@@ -105,6 +105,13 @@ describe("slots", () => {
     fresh({ balance: 100000 });
     assert.throws(() => call("play/slots", { bet: C.MAX_BET + 1 }), BetError);
   });
+  test("shop prices above the maximum bet still work", () => {
+    fresh({ balance: 100000, wagered_total: 0, ai_total: 25000 });
+    call("shop/buy", { id: "theme:bordeaux" });
+    assert.ok(w.owned.includes("theme:bordeaux"));
+    call("shop/chest", { chest: "noir" });
+    assert.equal(w.history.at(-1).bet, 6000);
+  });
   test("theoretical return between 90 and 100%", () => {
     const S = { cherry: 30, lemon: 25, bell: 18, star: 12, diamond: 8, seven: 5, spark: 2 };
     const t = 100;
