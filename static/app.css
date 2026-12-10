@@ -486,13 +486,23 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
 }
 
 /* Entrance gate (online) */
-body.gated>:not(.gate):not(script){display:none!important}
+body.gated>:not(.gate):not(.intro):not(script){display:none!important}
 .gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
 .gate-box{width:min(420px,100%);display:flex;flex-direction:column;gap:16px}
-.gate h1{font:800 clamp(56px,10vw,120px)/.9 "Thunder","Anton",sans-serif;letter-spacing:.02em;margin:0;text-transform:uppercase}
+.gate h1{font:400 clamp(44px,7vw,72px)/1 "DM Serif Display",serif;letter-spacing:-.01em;margin:0 0 8px;text-transform:none}
+/* welcome screen, same entrance as the portfolio */
+.intro{position:fixed;inset:0;z-index:9999;pointer-events:none}
+.intro-half{position:absolute;inset:0;background:var(--bordeaux);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.1em;padding:0 8px;font-family:"DM Serif Display",serif;line-height:1;letter-spacing:-.01em;will-change:transform}
+.intro p{margin:0;user-select:none;text-align:center}
+.intro b{font-weight:400;display:inline-block;white-space:nowrap}
+.intro span{display:inline-block}
+@media (max-width:600px){.intro .pg{font-size:17vw;line-height:1.05}.intro .w{font-size:9vw}}
+.intro .w{color:#f4f3f2;font-size:clamp(28px,6vw,72px)}
+.intro .pg{color:#f2c46d;font-size:clamp(44px,11.5vw,168px)}
 .gate form{display:flex;flex-direction:column;gap:12px}
 .gate input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--fg);padding:8px 2px;color:var(--fg);font:400 24px "DM Serif Display",serif}
-.gate input:focus-visible{outline:2px solid var(--fg);outline-offset:4px}
+.gate input{transition:border-color .3s}
+.gate input:focus-visible{outline:0;border-bottom-color:var(--hl);box-shadow:0 1px 0 var(--hl)}
 .gate-error{color:var(--hl);min-height:1.5em;margin:0}
 .gate a.primary{align-self:flex-start;text-decoration:none;border-radius:999px}
 

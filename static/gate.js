@@ -1,5 +1,45 @@
 // Entry gate: online, a session (or an invite link) is required before the casino loads.
 // Locally, /api/me does not exist and the casino loads straight away.
+// Welcome screen, once per tab: the letters drop in, then the panel splits along its diagonal.
+(() => {
+  if (sessionStorage.getItem("intro") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  sessionStorage.setItem("intro", "1");
+  const lines = [["Welcome to", "w"], ["Prompt & Gambling", "pg"]];
+  const half = () => {
+    const h = document.createElement("div");
+    h.className = "intro-half";
+    const letters = w => [...w].map(ch => `<span>${ch === "&" ? "&amp;" : ch}</span>`).join("");
+    // each word stays whole, the line may wrap between words on a phone
+    h.innerHTML = lines.map(([t, c]) => `<p class="${c}">${t.split(" ").map(w => `<b>${letters(w)}</b>`).join(" ")}</p>`).join("");
+    return h;
+  };
+  const intro = document.createElement("div");
+  intro.className = "intro";
+  intro.setAttribute("aria-hidden", "true");
+  const a = half(), b = half();
+  b.style.visibility = "hidden";
+  intro.append(a, b);
+  document.body.append(intro);
+  const STAGGER = 40, DROP = 900, HOLD = 450, SPLIT = 1100;
+  const letters = [...a.querySelectorAll("span")];
+  
+  letters.forEach((l, i) => l.animate([
+    { transform: "translateY(-140%)", opacity: 0 },
+    { transform: "translateY(10%)", opacity: 1, offset: .55 },
+    { transform: "translateY(-4%)", offset: .78 },
+    { transform: "translateY(0)", opacity: 1 },
+  ], { duration: DROP, delay: i * STAGGER, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" }));
+  setTimeout(() => {
+    a.style.clipPath = "polygon(0 0, calc(100% + 2px) 0, 0 calc(100% + 2px))";
+    b.style.clipPath = "polygon(100% 0, 100% 100%, 0 100%)";
+    b.style.visibility = "visible";
+    const ease = "cubic-bezier(.76,0,.24,1)";
+    a.animate([{ transform: "none" }, { transform: "translate(-100%,-100%)" }], { duration: SPLIT, easing: ease, fill: "forwards" });
+    b.animate([{ transform: "none" }, { transform: "translate(100%,100%)" }], { duration: SPLIT, easing: ease, fill: "forwards" })
+      .onfinish = () => intro.remove();
+  }, (letters.length - 1) * STAGGER + DROP + HOLD);
+})();
+
 (async () => {
   const gate = document.getElementById("gate");
   let online = false, me = null;
