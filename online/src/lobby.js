@@ -1,6 +1,8 @@
 // Lobby: leaderboard and big wins feed, broadcast live over WebSocket.
 // Only the nickname, balance, rank and biggest win leave this place.
 import { DurableObject } from "cloudflare:workers";
+import { rng } from "./rng.js";
+import { nextDraw } from "./pot.js";
 
 const FEED_KEEP = 20;
 
@@ -14,6 +16,8 @@ export class Lobby extends DurableObject {
           rank TEXT NOT NULL, biggest_win INTEGER NOT NULL, updated INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS feed (n INTEGER PRIMARY KEY AUTOINCREMENT, pseudo TEXT NOT NULL, game TEXT NOT NULL,
           amount INTEGER NOT NULL, ts INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS pot (id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, amount INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
       `);
     });
   }
@@ -23,7 +27,60 @@ export class Lobby extends DurableObject {
       type: "board",
       players: this.sql.exec("SELECT id, pseudo, balance, rank, biggest_win FROM scores ORDER BY balance DESC").toArray(),
       feed: this.sql.exec("SELECT pseudo, game, amount, ts FROM feed ORDER BY n DESC LIMIT ?", FEED_KEEP).toArray(),
+      pot: this.potView(),
     };
+  }
+
+  meta(k) {
+    const row = this.sql.exec("SELECT v FROM meta WHERE k = ?", k).toArray()[0];
+    return row ? JSON.parse(row.v) : null;
+  }
+
+  setMeta(k, v) {
+    this.sql.exec("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v", k, JSON.stringify(v));
+  }
+
+  /* ---------- Weekly pot: everyone deposits, Friday 16:00 (Paris) one depositor takes it all ---------- */
+  potView() {
+    const entries = this.sql.exec("SELECT id, pseudo, amount FROM pot ORDER BY amount DESC").toArray();
+    return { total: entries.reduce((a, e) => a + e.amount, 0), entries, draw_at: this.meta("draw_at") || nextDraw(Date.now()) / 1000,
+      last: this.meta("last_draw") };
+  }
+
+  async potAdd(id, pseudo, amount) {
+    this.sql.exec(`INSERT INTO pot (id, pseudo, amount) VALUES (?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET pseudo = excluded.pseudo, amount = amount + excluded.amount`, id, pseudo, amount);
+    if (!(await this.ctx.storage.getAlarm())) {
+      const at = nextDraw(Date.now());
+      await this.ctx.storage.setAlarm(at);
+      this.setMeta("draw_at", at / 1000);
+    }
+    this.broadcast(this.snapshot());
+    return this.potView();
+  }
+
+  async drawNow() {
+    await this.alarm();
+    await this.ctx.storage.deleteAlarm();
+    return this.potView();
+  }
+
+  // the draw: chances proportional to what each player put in
+  async alarm() {
+    const entries = this.sql.exec("SELECT id, pseudo, amount FROM pot").toArray();
+    if (!entries.length) return;
+    const total = entries.reduce((a, e) => a + e.amount, 0);
+    const winner = rng.weighted(entries, entries.map(e => e.amount));
+    // pay first: if the payment fails, the alarm retries and the pot is still there
+    await this.env.PLAYER.getByName(winner.id).potWin(total);
+    const t = Math.floor(Date.now() / 1000);
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec("DELETE FROM pot");
+      this.sql.exec("DELETE FROM meta WHERE k = 'draw_at'");
+      this.setMeta("last_draw", { pseudo: winner.pseudo, amount: total, chance: Math.round(winner.amount * 100 / total), players: entries.length, ts: t });
+      this.sql.exec("INSERT INTO feed (pseudo, game, amount, ts) VALUES (?, ?, ?, ?)", winner.pseudo, "pot", total, t);
+    });
+    this.broadcast(this.snapshot());
   }
 
   broadcast(msg) {
@@ -48,17 +105,22 @@ export class Lobby extends DurableObject {
   remove(id, pseudo) {
     this.sql.exec("DELETE FROM scores WHERE id = ?", id);
     this.sql.exec("DELETE FROM feed WHERE pseudo = ?", pseudo);
+    this.sql.exec("DELETE FROM pot WHERE id = ?", id);
     this.broadcast(this.snapshot());
   }
 
   rename(id, oldPseudo, pseudo) {
     this.sql.exec("UPDATE scores SET pseudo = ? WHERE id = ?", pseudo, id);
     this.sql.exec("UPDATE feed SET pseudo = ? WHERE pseudo = ?", pseudo, oldPseudo);
+    this.sql.exec("UPDATE pot SET pseudo = ? WHERE id = ?", pseudo, id);
     this.broadcast(this.snapshot());
   }
 
-  clearFeed() {
+  async clearFeed() {
     this.sql.exec("DELETE FROM feed");
+    this.sql.exec("DELETE FROM pot");
+    this.sql.exec("DELETE FROM meta");
+    await this.ctx.storage.deleteAlarm();
     this.broadcast(this.snapshot());
   }
 
@@ -68,7 +130,7 @@ export class Lobby extends DurableObject {
 
   // the Worker already checked the session before forwarding the connection request
   async fetch(request) {
-    if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket attendu", { status: 426 });
+    if (request.headers.get("Upgrade") !== "websocket") return new Response("WebSocket expected", { status: 426 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.send(JSON.stringify(this.snapshot()));

@@ -117,6 +117,40 @@ export class Player extends DurableObject {
     return { gained, ...this.summary(w) };
   }
 
+  // weekly pot deposit: taken from the wallet first, given back if the lobby cannot take it
+  async potDeposit(amount) {
+    if (!Number.isInteger(amount) || amount < C.POT_MIN || amount > C.MAX_BET) {
+      return { status: 400, body: { error: `Deposit between ${C.POT_MIN} and ${C.MAX_BET.toLocaleString("en-US")}` } };
+    }
+    if (this.limited()) return { status: 429, body: { error: "Too many requests, slow down a little" } };
+    const profile = this.get("profile");
+    const w = this.load(), before = w.balance;
+    if (amount > w.balance) return { status: 400, body: { error: "Not enough tokens" } };
+    w.balance -= amount;
+    C.addEvent(w, -amount, "Weekly pot deposit", "pot");
+    this.save(w, "pot", before);
+    try {
+      const pot = await this.env.LOBBY.getByName("lobby").potAdd(profile.id, profile.pseudo, amount);
+      this.publish(w, null);
+      return { status: 200, body: { balance: w.balance, pot } };
+    } catch (e) {
+      const back = this.load(), b2 = back.balance;
+      back.balance += amount;
+      C.addEvent(back, amount, "Weekly pot deposit refunded", "pot");
+      this.save(back, "pot refund", b2);
+      throw e;
+    }
+  }
+
+  potWin(amount) {
+    const w = this.load(), before = w.balance;
+    w.balance += amount;
+    w.biggest_win = Math.max(w.biggest_win, amount);
+    C.addEvent(w, amount, "Weekly pot won", "pot");
+    this.save(w, "pot win", before);
+    this.publish(w, null);
+  }
+
   summary(w = this.load()) {
     return { balance: w.balance, rank: C.rankOf(w).name };
   }

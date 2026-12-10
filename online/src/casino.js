@@ -147,6 +147,7 @@ export function missionEvent(w, event, amount = 1) {
 }
 
 export const MAX_BET = 5000;
+export const POT_MIN = 10;
 // boosts are capped below their price, so no bet size makes them profitable
 export const LUCKY_MAX = 600, INSURANCE_MAX = 500, JACKPOT_FULL_BET = 100;
 

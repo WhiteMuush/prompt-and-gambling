@@ -7,6 +7,7 @@
 //   node scripts/admin.mjs invites             lists the invites
 //   node scripts/admin.mjs password <id>       new temporary password (forgotten password)
 //   node scripts/admin.mjs revoke <id>         cuts all access for a player
+//   node scripts/admin.mjs draw                draws the weekly pot now instead of Friday 16:00
 //   node scripts/admin.mjs reset               every account back to 0 tokens and 5 free spins
 // The admin secret is read from ~/.config/prompt-and-gambling/admin.json : { "url": "...", "token": "..." }
 import { readFileSync } from "node:fs";
@@ -37,6 +38,9 @@ if (cmd === "invite" || cmd === "invite-admin") {
   const uses = Number(arg) || 20;
   const r = await call("/admin/invites", { label: `group of ${uses}`, uses });
   console.log(`${r.url}\nGroup link: ${uses} sign-ups, valid until ${date(r.expires)}.`);
+} else if (cmd === "draw") {
+  const r = await call("/admin/pot/draw", {});
+  console.log(r.last ? `${r.last.pseudo} took ${r.last.amount} with a ${r.last.chance}% chance` : "The pot was empty");
 } else if (cmd === "board") {
   const r = await call("/admin/board");
   for (const p of r.players) console.log(`${p.pseudo.padEnd(20)} ${String(p.balance).padStart(9)}  ${p.rank}  best win ${p.biggest_win}`);
@@ -58,5 +62,5 @@ if (cmd === "invite" || cmd === "invite-admin") {
   const r = await call("/admin/reset", {});
   for (const p of r) console.log(`${p.pseudo.padEnd(20)} ${p.balance} tokens  ${p.rank}`);
 } else {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 11).join("\n").replace(/^\/\/ ?/gm, ""));
+  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 12).join("\n").replace(/^\/\/ ?/gm, ""));
 }

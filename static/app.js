@@ -1052,7 +1052,32 @@ $("#pane").addEventListener("click", async e => {
 
 /* ---------- Live leaderboard (online version) ---------- */
 const GAME_NAME = { slots: "on the slots", roulette: "at roulette", blackjack: "at blackjack", poker: "at poker",
-  mines: "at Mines", crash: "at Crash", "shop/chest": "in a chest" };
+  mines: "at Mines", crash: "at Crash", "shop/chest": "in a chest", pot: "from the weekly pot" };
+
+function untilDraw(at) {
+  const s = Math.max(0, at - Date.now() / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `in ${d} d ${h} h` : h ? `in ${h} h ${m} min` : `in ${m} min`;
+}
+
+function renderPot(pot) {
+  if (!pot) return;
+  const mine = pot.entries.find(e => ME && e.id === ME.id)?.amount || 0;
+  $("#pot-total").textContent = fmt(pot.total);
+  $("#pot-info").textContent = `Draw Friday 16:00 (Paris), ${untilDraw(pot.draw_at)}. ` + (mine
+    ? `You put in ${fmt(mine)}: ${Math.round(mine * 100 / pot.total)}% chance to take it all.`
+    : `${pot.entries.length ? pot.entries.length + " in so far. " : ""}The more you put in, the better your chance.`);
+  $("#pot-last").innerHTML = pot.last ? `Last draw: <b>${esc(pot.last.pseudo)}</b> took ${fmt(pot.last.amount)} with a ${pot.last.chance}% chance.` : "";
+}
+
+$("#pot-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/pot/deposit", { amount: Number($("#pot-amount").value) });
+    renderPot(r.pot);
+    toast(`<b>${fmt(Number($("#pot-amount").value))}</b> in the weekly pot. Good luck on Friday!`);
+    await poll();
+  } catch (err) { toast(`<b>!</b> ${esc(err.message)}`, true); }
+});
 let lastFeed = null;
 
 function renderBoard(b) {
@@ -1062,6 +1087,7 @@ function renderBoard(b) {
   $("#feed").innerHTML = b.feed.length ? b.feed.map(f => `<li><b>${esc(f.pseudo)}</b> +${fmt(f.amount)} ${GAME_NAME[f.game] || ""}
     <span class="muted">${new Date(f.ts * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></li>`).join("")
     : `<li class="muted">Nobody has won big yet.</li>`;
+  renderPot(b.pot);
   const top = b.feed[0];
   if (top && lastFeed !== null && top.ts > lastFeed && top.pseudo !== ME?.pseudo) {
     toast(`<b>${esc(top.pseudo)}</b> just won ${fmt(top.amount)} ${GAME_NAME[top.game] || ""}`);

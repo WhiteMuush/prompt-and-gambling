@@ -110,6 +110,35 @@ await check("change nickname, keep password and balance", async () => {
   assert.equal((await req("/api/account/rename", { method: "POST", body: { pseudo: "Nope" }, cookie: P.cookie, origin: "https://pirate.example" })).status, 403);
 });
 
+await check("weekly pot: deposits, odds, draw pays the winner", async () => {
+  const pa = `PotA${uniq()}`, pb = `PotB${uniq()}`;
+  const P = await newPlayer(pa), Q = await newPlayer(pb);
+  const dep = (who, amount) => req("/api/pot/deposit", { method: "POST", body: { amount }, cookie: who.cookie });
+  assert.equal((await dep(P, 5)).status, 400);
+  assert.equal((await dep(P, 999999)).status, 400);
+  assert.equal((await dep(P, 1.5)).status, 400);
+  const before = { P: (await req("/api/wallet", { cookie: P.cookie })).data.balance, Q: (await req("/api/wallet", { cookie: Q.cookie })).data.balance };
+  const r = await dep(P, 100);
+  assert.equal(r.status, 200);
+  assert.equal(r.data.balance, before.P - 100);
+  assert.equal((await dep(Q, 50)).status, 200);
+  assert.equal((await dep(Q, 50)).status, 200);
+  const board = (await req("/api/board", { cookie: P.cookie })).data;
+  assert.ok(board.pot.total >= 200);
+  assert.ok(board.pot.draw_at > Date.now() / 1000);
+  assert.equal((await req("/api/pot/deposit", { method: "POST", body: { amount: 50 }, cookie: P.cookie, origin: "https://pirate.example" })).status, 403);
+  const total = board.pot.total;
+  const drawn = await admin("/admin/pot/draw", {});
+  assert.equal(drawn.status, 200);
+  assert.equal(drawn.data.total, 0);
+  assert.equal(drawn.data.last.amount, total);
+  const after = { P: (await req("/api/wallet", { cookie: P.cookie })).data.balance, Q: (await req("/api/wallet", { cookie: Q.cookie })).data.balance };
+  const gainP = after.P - (before.P - 100), gainQ = after.Q - (before.Q - 100);
+  assert.equal(total, 200);
+  assert.ok([pa, pb].includes(drawn.data.last.pseudo));
+  assert.equal(drawn.data.last.pseudo === pa ? gainP : gainQ, total);
+});
+
 await check("without a session: nothing is reachable", async () => {
   for (const p of ["/api/wallet", "/api/board", "/api/ledger", "/api/account"]) assert.equal((await req(p)).status, 401, p);
   assert.equal((await req("/api/play/slots", { method: "POST", body: { bet: 10 } })).status, 401);

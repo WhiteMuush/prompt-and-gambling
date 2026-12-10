@@ -100,6 +100,10 @@ The `online/` folder holds the same casino hosted on Cloudflare Workers, with a 
 - **Web protections**: origin check on every action, strict content security policy, no external resource (fonts hosted on the site), per-player rate limit.
 - **AI earnings**: each event has a unique id (duplicates are ignored), the server paces events (one reply a minute, one tool every 30 seconds) and caps AI points at 1,500 a day, so a fast agent or a script earns no more than a steady session.
 
+### Weekly pot
+
+In the Leaderboard tab, everyone can put points in a shared pot, as often as they like (10 to 5,000 per deposit). Every Friday at 16:00, Paris time, the server draws one winner who takes the whole pot. Chances are proportional to what each player put in, and the house takes nothing. `node scripts/admin.mjs draw` runs the draw right away.
+
 ### What is shared
 
 - The hook only sends the event type: reply finished or tool used. Never your messages, code, files or project names.

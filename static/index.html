@@ -101,6 +101,20 @@
   </section>
 
   <section class="game" id="classement" data-title="Leaderboard">
+    <div class="pot">
+      <div class="pot-head">
+        <p class="label muted">Weekly pot</p>
+        <div class="pot-total" id="pot-total">0</div>
+      </div>
+      <div class="pot-body">
+        <p class="muted" id="pot-info"></p>
+        <p class="muted small" id="pot-last"></p>
+      </div>
+      <form class="pot-form" id="pot-form">
+        <input type="number" id="pot-amount" min="10" max="5000" step="10" value="100" inputmode="numeric" aria-label="Tokens to put in the pot">
+        <button class="primary" type="submit">Put in</button>
+      </form>
+    </div>
     <div class="board-layout">
       <ol class="lboard" id="lboard" aria-label="Player leaderboard"></ol>
       <div class="feed-box">

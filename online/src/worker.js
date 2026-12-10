@@ -133,6 +133,7 @@ async function handleAdmin(request, env, url) {
   }
   if (url.pathname === "/admin/invites" && request.method === "GET") return json(await reg.listInvites());
   if (url.pathname === "/admin/players" && request.method === "GET") return json(await reg.listPlayers());
+  if (url.pathname === "/admin/pot/draw" && request.method === "POST") return json(await lobby(env).drawNow());
   if (url.pathname === "/admin/board" && request.method === "GET") return json(await lobby(env).board());
   if (url.pathname === "/admin/reset" && request.method === "POST") {
     const players = (await reg.listPlayers()).filter(p => !p.disabled);
@@ -251,6 +252,10 @@ async function handleApi(request, env, url) {
   if (path === "invite") {
     if (!me.admin) return fail(403, "Only the organizer can invite");
     return json(await invite(env, url, body.label, false, body.group === true ? GROUP_SIZE : 1));
+  }
+  if (path === "pot/deposit") {
+    const r = await p.potDeposit(body.amount);
+    return json(r.body, r.status);
   }
   if (path === "account/rename") {
     const pseudo = typeof body.pseudo === "string" ? body.pseudo.trim() : "";
