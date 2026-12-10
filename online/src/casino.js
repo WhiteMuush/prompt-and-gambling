@@ -42,19 +42,19 @@ export const RANKS = [
 ];
 
 export const MISSION_POOL = {
-  spins20: ["Spin the slots 20 times", 20, "slots_spin", 400],
-  slotwin5: ["Win 5 times on the slots", 5, "slots_win", 500],
-  roul10: ["Play 10 roulette spins", 10, "roulette_spin", 400],
-  plein: ["Hit a straight number at roulette", 1, "roulette_straight", 1500],
-  bj5: ["Win 5 blackjack hands", 5, "bj_win", 600],
-  bjnat: ["Get a natural blackjack", 1, "bj_natural", 800],
-  wager5k: ["Bet 5,000 tokens in total", 5000, "wager", 700],
-  claude30: ["Finish 30 replies with your AI", 30, "claude_stop", 600],
-  chest1: ["Open a chest", 1, "chest_open", 300],
-  double: ["Double down and win at blackjack", 1, "bj_double_win", 700],
-  minescash: ["Cash out a win at Mines", 1, "mines_cash", 500],
-  crash2: ["Cash out at ×2 or more in Crash", 1, "crash_x2", 600],
-  poker: ["Make a straight or better at poker", 1, "poker_big", 900],
+  spins20: ["Spin the slots 20 times", 20, "slots_spin", 150],
+  slotwin5: ["Win 5 times on the slots", 5, "slots_win", 150],
+  roul10: ["Play 10 roulette spins", 10, "roulette_spin", 150],
+  plein: ["Hit a straight number at roulette", 1, "roulette_straight", 400],
+  bj5: ["Win 5 blackjack hands", 5, "bj_win", 200],
+  bjnat: ["Get a natural blackjack", 1, "bj_natural", 250],
+  wager5k: ["Bet 5,000 tokens in total", 5000, "wager", 200],
+  claude30: ["Finish 30 replies with your AI", 30, "claude_stop", 200],
+  chest1: ["Open a chest", 1, "chest_open", 100],
+  double: ["Double down and win at blackjack", 1, "bj_double_win", 200],
+  minescash: ["Cash out a win at Mines", 1, "mines_cash", 150],
+  crash2: ["Cash out at ×2 or more in Crash", 1, "crash_x2", 200],
+  poker: ["Make a straight or better at poker", 1, "poker_big", 300],
 };
 
 export function defaultWallet() {
@@ -138,7 +138,10 @@ export function ensureMissions(w) {
   w.missions = { date: day, bonus_claimed: false, list: ids.slice(0, 4).map(id => ({ id, progress: 0, claimed: false })) };
 }
 
-export function missionEvent(w, event, amount = 1) {
+// game missions only move with real bets: tiny stakes cannot farm them
+export const MISSION_MIN_BET = 25;
+export function missionEvent(w, event, amount = 1, bet = MISSION_MIN_BET) {
+  if (bet < MISSION_MIN_BET) return;
   ensureMissions(w);
   for (const m of w.missions.list) {
     const [, target, ev] = MISSION_POOL[m.id];
@@ -263,8 +266,9 @@ export function playSlots(w, body) {
   const near = !payout && (cnt("spark") === 2 || cnt("seven") === 2);
   w.balance += payout;
   addHistory(w, "slots", free ? 0 : bet, payout, reels.join(" "));
-  missionEvent(w, "slots_spin");
-  if (mult > 1) missionEvent(w, "slots_win");
+  const stakeSize = free ? FREE_SPIN_BET : bet;
+  missionEvent(w, "slots_spin", 1, stakeSize);
+  if (mult > 1) missionEvent(w, "slots_win", 1, stakeSize);
   return { reels, multiplier: mult, label, payout, free, jackpot_won: jackpot, lucky, near_miss: near };
 }
 
@@ -314,8 +318,9 @@ export function playRoulette(w, body) {
   const color = n === 0 ? "green" : REDS.has(n) ? "red" : "black";
   addHistory(w, "roulette", total, payout + refund, `${n} ${color}`);
   w.roulette_last = [n, ...(w.roulette_last || [])].slice(0, 12);
-  missionEvent(w, "roulette_spin");
-  if (bets.some(b => b.type === "number" && b.value === n)) missionEvent(w, "roulette_straight");
+  missionEvent(w, "roulette_spin", 1, total);
+  const straight = bets.find(b => b.type === "number" && b.value === n);
+  if (straight) missionEvent(w, "roulette_straight", 1, straight.amount);
   return { number: n, color, payout, total, refund };
 }
 
@@ -373,10 +378,10 @@ function bjFinish(w, h, forced = null) {
     payout += pay;
     addHistory(w, "blackjack", x.bet, pay, `${p} vs ${d}`);
     if (outcome === "win" || outcome === "blackjack") {
-      missionEvent(w, "bj_win");
-      if (x.doubled) missionEvent(w, "bj_double_win");
+      missionEvent(w, "bj_win", 1, x.bet);
+      if (x.doubled) missionEvent(w, "bj_double_win", 1, x.bet);
     }
-    if (outcome === "blackjack") missionEvent(w, "bj_natural");
+    if (outcome === "blackjack") missionEvent(w, "bj_natural", 1, x.bet);
   }
   w.balance += payout;
   w.bj_hand = null;
@@ -479,7 +484,7 @@ function minesView(g, extra = {}) {
 function minesEnd(w, g, payout, extra = {}) {
   w.balance += payout;
   addHistory(w, "mines", g.bet, payout, `${g.revealed.length} tiles, ${g.mines.length} mines`);
-  if (payout > g.bet) missionEvent(w, "mines_cash");
+  if (payout > g.bet) missionEvent(w, "mines_cash", 1, g.bet);
   w.mines_game = null;
   return minesView(g, { done: true, payout, mines: g.mines, ...extra });
 }
@@ -529,7 +534,7 @@ export const crashMult = t => floor(Math.exp(CRASH_SPEED * Math.max(0, t)) * 100
 function crashEnd(w, g, payout, cashedAt = null) {
   w.balance += payout;
   addHistory(w, "crash", g.bet, payout, `crash ×${g.crash}`);
-  if (cashedAt && cashedAt >= 2) missionEvent(w, "crash_x2");
+  if (cashedAt && cashedAt >= 2) missionEvent(w, "crash_x2", 1, g.bet);
   w.crash_game = null;
   w.crash_last = [g.crash, ...(w.crash_last || [])].slice(0, 12);
   return { done: true, bet: g.bet, payout, crash: g.crash, cashed_at: cashedAt };
@@ -622,7 +627,7 @@ export function playPoker(w, body) {
     const payout = g.bet * (POKER_PAY[key] || 0);
     w.balance += payout;
     addHistory(w, "poker", g.bet, payout, name || "nothing");
-    if (["full", "four", "straight_flush", "royal", "flush", "straight"].includes(key)) missionEvent(w, "poker_big");
+    if (["full", "four", "straight_flush", "royal", "flush", "straight"].includes(key)) missionEvent(w, "poker_big", 1, g.bet);
     w.poker_game = null;
     return pokerView(g, { done: true, payout });
   }

@@ -945,7 +945,7 @@ function renderPane() {
     }).join("")}</div>`;
   } else if (pane === "missions") {
     const all = W.missions.every(m => m.claimed);
-    el.innerHTML = `<ul class="missions">${W.missions.map(m => {
+    el.innerHTML = `${ONLINE ? `<p class="muted small">Game missions only count bets of 25 or more.</p>` : ""}<ul class="missions">${W.missions.map(m => {
       const done = m.progress >= m.target;
       return `<li class="${m.claimed ? "claimed" : done ? "done" : ""}"><div><b>${m.label}</b><div class="bar"><i style="width:${Math.min(100, m.progress / m.target * 100)}%"></i></div></div>
         <span class="muted">${fmt(m.progress)} / ${fmt(m.target)}</span>
