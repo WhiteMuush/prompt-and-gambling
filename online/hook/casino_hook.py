@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Connects Claude Code and OpenCode to the online casino.
+"""Connects Claude Code and OpenCode to Prompt & Gambling, a play-money game between colleagues.
+No real money is involved: chips are fictional, nothing can be bought or cashed out.
 
     curl -fsSL <casino>/hook.py | python3 - setup <code>
                              installs itself, connects Claude Code and OpenCode if present
@@ -139,7 +140,7 @@ def setup(code):
     if not done:
         sys.exit("Neither Claude Code nor OpenCode found on this machine.")
     print(f"All set {me['pseudo']}, your AI is connected to {' and '.join(done)}.")
-    print("Restart it, and every reply will earn you tokens.")
+    print("Restart it, and every reply will earn you play-money tokens.")
 
 
 def remove():

@@ -51,6 +51,12 @@ export class Lobby extends DurableObject {
     this.broadcast(this.snapshot());
   }
 
+  rename(id, oldPseudo, pseudo) {
+    this.sql.exec("UPDATE scores SET pseudo = ? WHERE id = ?", pseudo, id);
+    this.sql.exec("UPDATE feed SET pseudo = ? WHERE pseudo = ?", pseudo, oldPseudo);
+    this.broadcast(this.snapshot());
+  }
+
   clearFeed() {
     this.sql.exec("DELETE FROM feed");
     this.broadcast(this.snapshot());

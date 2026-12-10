@@ -996,7 +996,7 @@ const copyBox = (id, text) => `<div class="copybox"><code id="${id}">${esc(text)
 function renderAccount(el) {
   el.innerHTML = `<div class="account">
     <section class="account-head"><h3>${esc(ME.pseudo)}</h3>
-      <div class="row"><button class="ghost" data-acc="logout">Sign out</button><button class="ghost danger" data-acc="delete">Delete my account</button></div></section>
+      <div class="row"><button class="ghost" data-acc="rename">Change nickname</button><button class="ghost" data-acc="logout">Sign out</button><button class="ghost danger" data-acc="delete">Delete my account</button></div></section>
     <section><h3>Plug in your AI</h3>
       ${setupCmd
         ? `<p class="muted">Paste this command in a terminal, that's it.</p>${copyBox("acc-cmd", setupCmd)}<p class="muted small">Valid for 15 minutes, once. Linux or macOS, with Python 3.</p>`
@@ -1004,8 +1004,8 @@ function renderAccount(el) {
     </section>
     ${ME.admin ? `<section><h3>Invite a colleague</h3>
       ${inviteUrl
-        ? `${copyBox("acc-inv", inviteUrl)}<p class="muted small">Send them this link. It works once, for 7 days.</p><button class="ghost" data-acc="invite">Another link</button>`
-        : `<button class="primary" data-acc="invite">Create an invite link</button>`}
+        ? `${copyBox("acc-inv", inviteUrl.url)}<p class="muted small">${inviteUrl.group ? "Share it with the team: up to 20 people can join with it, for 7 days." : "Send them this link. It works once, for 7 days."}</p><div class="row"><button class="ghost" data-acc="invite">Personal link</button><button class="ghost" data-acc="invite-group">Team link</button></div>`
+        : `<div class="row"><button class="primary" data-acc="invite">Personal link</button><button class="ghost" data-acc="invite-group">Team link (20 people)</button></div>`}
     </section>` : ""}
   </div>`;
 }
@@ -1025,8 +1025,16 @@ $("#pane").addEventListener("click", async e => {
       setupCmd = `curl -fsSL ${location.origin}/hook.py | python3 - setup ${code}`;
       return renderAccount($("#pane"));
     }
-    if (t.dataset.acc === "invite") {
-      inviteUrl = (await api("/api/invite", {})).url;
+    if (t.dataset.acc === "invite" || t.dataset.acc === "invite-group") {
+      const group = t.dataset.acc === "invite-group";
+      inviteUrl = { url: (await api("/api/invite", { group })).url, group };
+      return renderAccount($("#pane"));
+    }
+    if (t.dataset.acc === "rename") {
+      const typed = prompt("New nickname (2 to 20 characters: letters, digits, space, dot, dash). Your password does not change.", ME.pseudo);
+      if (typed === null || typed.trim() === ME.pseudo) return;
+      ME.pseudo = (await api("/api/account/rename", { pseudo: typed.trim() })).pseudo;
+      toast(`You are now <b>${esc(ME.pseudo)}</b>`);
       return renderAccount($("#pane"));
     }
     if (t.dataset.acc === "logout") {

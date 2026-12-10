@@ -8,6 +8,7 @@ import { SESSION_TTL } from "./registry.js";
 
 const COOKIE = "__Host-casino";
 const MAX_BODY = 16 * 1024;
+const GROUP_SIZE = 20;
 const PSEUDO = /^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,19}$/u;
 // Claude Code sends Stop and PostToolUse, OpenCode sends reply and tool
 const EVENTS = { Stop: "Stop", PostToolUse: "PostToolUse", reply: "Stop", tool: "PostToolUse" };
@@ -245,7 +246,16 @@ async function handleApi(request, env, url) {
   }
   if (path === "invite") {
     if (!me.admin) return fail(403, "Only the organizer can invite");
-    return json(await invite(env, url, body.label));
+    return json(await invite(env, url, body.label, false, body.group === true ? GROUP_SIZE : 1));
+  }
+  if (path === "account/rename") {
+    const pseudo = typeof body.pseudo === "string" ? body.pseudo.trim() : "";
+    if (!PSEUDO.test(pseudo)) return fail(400, "Nickname of 2 to 20 characters: letters, digits, space, dot, dash");
+    const r = await registry(env).rename(me.id, pseudo);
+    if (r.error) return fail(400, r.error);
+    await p.setup(me.id, pseudo);
+    await lobby(env).rename(me.id, r.old, pseudo);
+    return json({ pseudo });
   }
   if (path === "logout") {
     await registry(env).logout(await sha256(cookie(request)));

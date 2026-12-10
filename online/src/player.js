@@ -63,6 +63,7 @@ export class Player extends DurableObject {
 
   setup(id, pseudo) {
     this.put("profile", { id, pseudo });
+    this.lastSent = null;
     if (!this.get("wallet")) this.put("wallet", C.startWallet());
   }
 

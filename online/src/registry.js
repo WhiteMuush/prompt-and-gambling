@@ -70,6 +70,14 @@ export class Registry extends DurableObject {
     return { id: row.id, pseudo: row.pseudo, admin: !!row.admin };
   }
 
+  rename(playerId, pseudo) {
+    const taken = this.sql.exec("SELECT 1 FROM players WHERE pseudo = ? AND id != ?", pseudo, playerId).toArray().length;
+    if (taken) return { error: "This nickname is already taken" };
+    const old = this.sql.exec("SELECT pseudo FROM players WHERE id = ?", playerId).toArray()[0]?.pseudo;
+    this.sql.exec("UPDATE players SET pseudo = ? WHERE id = ?", pseudo, playerId);
+    return { old, pseudo };
+  }
+
   // the Worker checks the password (PBKDF2), the registry only counts failures
   credentials(pseudo) {
     const row = this.sql.exec("SELECT id, pseudo, pass, locked_until FROM players WHERE pseudo = ? AND disabled = 0", pseudo).toArray()[0];

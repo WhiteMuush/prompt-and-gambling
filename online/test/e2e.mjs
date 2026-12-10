@@ -97,6 +97,19 @@ await check("group invite: several sign-ups, then closed", async () => {
   assert.equal((await join(`G3${uniq()}`)).status, 400);
 });
 
+await check("change nickname, keep password and balance", async () => {
+  const P = await newPlayer(`Ren${uniq()}`);
+  const before = (await req("/api/wallet", { cookie: P.cookie })).data.balance;
+  const nick = `Renamed${uniq()}`;
+  assert.equal((await req("/api/account/rename", { method: "POST", body: { pseudo: nick }, cookie: P.cookie })).status, 200);
+  assert.equal((await req("/api/me", { cookie: P.cookie })).data.pseudo, nick);
+  assert.equal((await req("/api/wallet", { cookie: P.cookie })).data.balance, before);
+  assert.equal((await req("/api/login", { method: "POST", body: { pseudo: nick, password: PW } })).status, 200);
+  assert.equal((await req("/api/account/rename", { method: "POST", body: { pseudo: "x" }, cookie: P.cookie })).status, 400);
+  assert.equal((await req("/api/account/rename", { method: "POST", body: { pseudo: a }, cookie: P.cookie })).status, 400);
+  assert.equal((await req("/api/account/rename", { method: "POST", body: { pseudo: "Nope" }, cookie: P.cookie, origin: "https://pirate.example" })).status, 403);
+});
+
 await check("without a session: nothing is reachable", async () => {
   for (const p of ["/api/wallet", "/api/board", "/api/ledger", "/api/account"]) assert.equal((await req(p)).status, 401, p);
   assert.equal((await req("/api/play/slots", { method: "POST", body: { bet: 10 } })).status, 401);

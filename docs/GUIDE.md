@@ -104,7 +104,8 @@ The `online/` folder holds the same casino hosted on Cloudflare Workers, with a 
 
 - The hook only sends the event type: reply finished or tool used. Never your messages, code, files or project names.
 - Other players see your nickname, balance, rank and big wins (5,000 net tokens or more). Nothing else.
-- Every player can delete their account from House, Account: everything is erased.
+- Every player can change their nickname or delete their account from House, Account (deleting erases everything).
+- The organizer can create a personal link (one sign-up) or a team link (20 sign-ups) from House, Account.
 
 ### Plugging in your AI
 

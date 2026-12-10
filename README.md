@@ -13,7 +13,8 @@ and six tables waiting for you.
 
 Then Friday comes, and the leaderboard tells everyone who prompted the hardest.
 
-> 🎲 **Fictional chips only.** Nothing to buy, nothing to cash out. Just a game.
+> 🎲 **Play money only.** No real money goes in or out: nothing to buy, nothing to cash out, no prizes.
+> It's a leaderboard game between colleagues, not gambling.
 
 ## 🪙 How you earn
 
