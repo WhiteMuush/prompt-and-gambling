@@ -29,6 +29,13 @@ OPENCODE = HOME / ".config" / "opencode"
 OPENCODE_PLUGIN = OPENCODE / "plugins" / "prompt-and-gambling.js"
 SCRIPT = CONFIG.parent / "hook.py"
 MARK = "prompt-and-gambling/hook.py"
+# Cloudflare bloque l'agent par défaut « Python-urllib » (erreur 1010) : on se présente sous notre nom
+UA = {"User-Agent": "prompt-and-gambling-hook/1"}
+
+
+def fetch(url, timeout=10):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+        return r.read()
 
 
 def config():
@@ -36,7 +43,7 @@ def config():
 
 
 def post(body, token=None, path="earn", timeout=4):
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **UA}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(f"{URL}/api/{path}", data=json.dumps(body).encode(), method="POST", headers=headers)
@@ -112,8 +119,7 @@ def setup(code):
         sys.exit(f"Installation refusée : {e}")
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
     # le script se copie à demeure : c'est cette copie que Claude Code appellera
-    with urllib.request.urlopen(f"{URL}/hook.py", timeout=10) as r:
-        SCRIPT.write_bytes(r.read())
+    SCRIPT.write_bytes(fetch(f"{URL}/hook.py"))
     fd = os.open(CONFIG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump({"url": URL, "token": me["token"]}, f)
@@ -127,8 +133,7 @@ def setup(code):
         done.append("Claude Code")
     if OPENCODE.exists() or shutil.which("opencode"):
         OPENCODE_PLUGIN.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(f"{URL}/opencode-casino.js", timeout=10) as r:
-            OPENCODE_PLUGIN.write_bytes(r.read())
+        OPENCODE_PLUGIN.write_bytes(fetch(f"{URL}/opencode-casino.js"))
         done.append("OpenCode")
     if not done:
         sys.exit("Ni Claude Code ni OpenCode trouvé sur cette machine.")

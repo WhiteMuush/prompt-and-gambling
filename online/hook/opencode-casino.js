@@ -14,7 +14,7 @@ function send(event) {
   // pas d'attente : OpenCode ne doit jamais être ralenti par le casino
   fetch(`${c.url}/api/earn`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}` },
+    headers: { "Content-Type": "application/json", "User-Agent": "prompt-and-gambling-opencode/1", Authorization: `Bearer ${c.token}` },
     body: JSON.stringify({ event, id: crypto.randomUUID() }),
     signal: AbortSignal.timeout(4000),
   }).then(r => r.json()).then(r => {
