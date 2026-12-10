@@ -188,7 +188,7 @@ body{--sym:min(180px,18vh)}
 .subnav{display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);padding-right:24px}
 .sub{text-align:left;padding:10px 0;font-size:13px;font-weight:500;text-transform:uppercase;letter-spacing:.2em;color:var(--muted);transition:color .3s,padding .3s}
 .sub:hover{color:var(--fg)}
-.sub.active{color:var(--fg);padding-left:12px;box-shadow:inset 2px 0 0 var(--hl)}
+.sub.active{color:var(--hl)}
 .pane{min-width:0;animation:fade .4s var(--ease)}
 .cats{margin-bottom:20px}
 .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
@@ -285,7 +285,7 @@ body{--sym:min(180px,18vh)}
 .pill,.badge{font-size:13px}
 .badge{min-width:20px;height:20px;border-radius:10px}
 .sub{padding:0;text-align:left}
-.sub.active{padding-left:0;box-shadow:none;color:var(--fg);text-decoration:underline;text-decoration-color:var(--hl);text-decoration-thickness:2px;text-underline-offset:6px}
+.sub.active{padding-left:0;box-shadow:none;color:var(--hl)}
 .ranks li.current{box-shadow:none}
 .missions li.done{border-color:var(--hl)}
 #wheel{filter:none}
