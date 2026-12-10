@@ -168,6 +168,7 @@ function setTitle(text) {
   $("#title").innerHTML = [...text].map((c, i) => `<span style="animation-delay:${i * 35}ms">${c === " " ? "&nbsp;" : c}</span>`).join("");
 }
 $$(".tab[data-game]").forEach(b => b.onclick = e => {
+  if (window.curtainBusy) return; // ignore clicks while the House curtain is playing
   if (typeof autoOn !== "undefined" && autoOn) setAuto(false);
   if (busy && !(typeof CG !== "undefined" && CG)) return;
   const go = () => {
@@ -177,7 +178,7 @@ $$(".tab[data-game]").forEach(b => b.onclick = e => {
     rulesFor(b.dataset.game);
     history.replaceState(null, "", "#" + b.dataset.game);
   };
-  // going in or out of the House happens behind a curtain, like the entrance of the site
+  // the curtain plays only for the House: coming in, and leaving it
   const leaving = $("#maison").classList.contains("active") && b.dataset.game !== "maison";
   const entering = b.dataset.game === "maison" && !b.classList.contains("active");
   if (e?.isTrusted && (entering || leaving)) curtain(entering ? [["The House", "pg"]] : [["Welcome to", "w"], ["Prompt & Gambling", "pg"]], { close: true, quick: true, onCovered: go });
@@ -936,6 +937,8 @@ function applyWallet(w) {
   applyTheme(w.equipped.theme);
   document.body.dataset.back = w.equipped.back;
   document.body.classList.toggle("rain", !!w.curses && w.curses.cloud_until > w.now);
+  const screen = new Set((w.effects || []).filter(e => e.fx).map(e => e.fx));
+  for (const fx of ["snow", "fog", "quake", "mono", "flip", "disco", "tiny"]) document.body.classList.toggle("fx-" + fx, screen.has(fx));
   const r = w.rank;
   countTo($("#jackpot"), w.jackpot);
   if (!busy) paintLast(w.roulette_last);
@@ -962,25 +965,32 @@ function applyWallet(w) {
   if ($("#maison").classList.contains("active") && key !== paneKey && !$("#pane").contains(document.activeElement)) renderPane();
 }
 
+const MULT = () => W.price_mult || 1;
+const priceOf = p => p ? Math.max(50, Math.round(p * MULT() / 50) * 50) : p;
 function itemState(it) {
   const owned = W.owned.includes(it.id);
   const cat = it.id.split(":")[0], name = it.id.split(":")[1];
   if (it.cat !== "boost" && owned) return W.equipped[cat] === name ? ["Equipped", "equipped", true] : ["Equip", "equip", false];
   if (it.price === null) return ["Chest only", "", true];
   if (W.rank.index < it.rank) return [`Rank ${SHOP.ranks[it.rank].name}`, "locked", true];
-  return [`${fmt(it.price)} chips`, "buy", it.price > W.balance];
+  const p = priceOf(it.price);
+  return [`${fmt(p)} chips`, "buy", p > W.balance];
 }
 
 function preview(it) {
   if (it.cat === "theme") return `<div class="swatch" data-theme-preview="${it.id.split(":")[1]}"><i></i><i></i><i></i></div>`;
   if (it.cat === "back") return `<div class="mini-back" data-back-preview="${it.id.split(":")[1]}"></div>`;
+  const active = (W.effects || []).filter(e => e.id === it.id && !e.by);
+  const left = active.reduce((a, e) => a + (e.n || 0), 0), until = Math.max(0, ...active.map(e => e.until || 0));
+  const badge = left ? `${left} left` : until ? `${Math.ceil((until - W.now) / 60)} min` : "";
+  if (it.glyph) return `<div class="glyph">${esc(it.glyph)}${badge ? `<small>${badge}</small>` : ""}</div>`;
   return `<div class="glyph">${{ free10: "10", lucky: "♣", insurance: "½", claude2: "×2", free50: "50",
     "curse:jinx": "13", "curse:cloud": "☁\uFE0E", "curse:freeze": "❄\uFE0E", "curse:pickpocket": "%" }[it.id]}</div>`;
 }
 
 function renderPane() {
   if (!W || !SHOP) return;
-  paneKey = JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0, BOARD?.players.length]);
+  paneKey = JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0, BOARD?.players.length, curseTarget, (W.effects || []).map(e => e.id + e.n), W.price_mult]);
   $$(".sub").forEach(b => b.classList.toggle("active", b.dataset.pane === pane));
   const el = $("#pane");
   if (pane === "boutique" || pane === "collection" || pane === "themes") {
@@ -991,23 +1001,24 @@ function renderPane() {
         <button class="${act === "buy" ? "primary" : "ghost"}" data-act="${act}" data-id="${it.id}" ${dis ? "disabled" : ""}>${label}</button></article>`;
     };
     const curses = shopCat === "boost" ? SHOP.catalog.filter(i => i.cat === "curse") : [];
-    const rivals = (BOARD?.players || []).filter(p => !ME || p.id !== ME.id);
+    const rivals = curseRivals();
+    if (!rivals.some(p => p.id === curseTarget)) curseTarget = null;
     const curseCard = it => {
       const locked = W.rank.index < it.rank;
       return `<article class="item curse">${preview(it)}<h3>${it.name}</h3><p>${it.desc}</p>
-        <select class="target" aria-label="Target of ${it.name}" ${locked || !rivals.length ? "disabled" : ""}>
-          <option value="">${rivals.length ? "Pick a player" : "No one to curse yet"}</option>
-          ${rivals.map(p => `<option value="${esc(p.id)}">${esc(p.pseudo)}</option>`).join("")}</select>
-        <button class="primary" data-act="curse" data-id="${it.id}" ${locked || it.price > W.balance || !rivals.length ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[it.rank].name}` : `${fmt(it.price)} chips`}</button></article>`;
+        <button class="${locked ? "ghost" : "primary"}" data-act="curse" data-id="${it.id}" ${locked || priceOf(it.price) > W.balance || !curseTarget ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[it.rank].name}` : `${fmt(priceOf(it.price))} chips`}</button></article>`;
     };
-    el.innerHTML = `<div class="items">${SHOP.catalog.filter(i => i.cat === shopCat).map(card).join("")}</div>`
-      + (curses.length ? `<h3 class="shop-group">Curses</h3><div class="items">${curses.map(curseCard).join("")}</div>` : "");
+    const rate = MULT() === 1 ? "" : `<p class="shop-rate muted">Today your balance sets prices to <b>×${MULT()}</b></p>`;
+    el.innerHTML = rate + `<div class="items">${SHOP.catalog.filter(i => i.cat === shopCat).map(card).join("")}</div>`
+      + (curses.length ? `<h3 class="shop-group">Curses</h3>
+        <div class="targets" role="radiogroup" aria-label="Target">${rivals.length ? rivals.map(p => `<button class="chip-target ${p.id === curseTarget ? "on" : ""}" role="radio" aria-checked="${p.id === curseTarget}" data-target="${esc(p.id)}">${esc(p.pseudo)}</button>`).join("") : `<span class="muted">No one to curse yet</span>`}</div>
+        <div class="items">${curses.map(curseCard).join("")}</div>` : "");
   } else if (pane === "coffres") {
     el.innerHTML = `<div class="chests">${Object.entries(SHOP.chests).map(([k, c]) => {
       const free = W.free_chests[k] || 0, locked = W.rank.index < c.rank && !free;
-      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} free` : fmt(c.price)}</span></div>
+      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} free` : fmt(priceOf(c.price))}</span></div>
         <ul class="odds">${c.odds.map(o => `<li><span class="dotr ${RARITY_CLASS[o.rarity]}"></span>${o.rarity[0].toUpperCase() + o.rarity.slice(1)}<span class="muted">${o.pct} %</span></li>`).join("")}</ul>
-        <button class="primary" data-chest="${k}" ${locked || (!free && c.price > W.balance) ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[c.rank].name}` : free ? "Open, free" : "Open"}</button></article>`;
+        <button class="primary" data-chest="${k}" ${locked || (!free && priceOf(c.price) > W.balance) ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[c.rank].name}` : free ? "Open, free" : "Open"}</button></article>`;
     }).join("")}</div>`;
   } else if (pane === "missions") {
     const all = W.missions.every(m => m.claimed);
@@ -1063,6 +1074,7 @@ $("#pane").addEventListener("click", async e => {
   const t = e.target.closest("button");
   if (!t || t.disabled) return;
   if (t.dataset.cat) { shopCat = t.dataset.cat; return renderPane(); }
+  if (t.dataset.target) { curseTarget = curseTarget === t.dataset.target ? null : t.dataset.target; sfx.tick(); const y = $("#pane").scrollTop; renderPane(); $("#pane").scrollTop = y; return; }
   try {
     if (t.dataset.act === "buy") {
       const it = SHOP.catalog.find(i => i.id === t.dataset.id);
@@ -1072,10 +1084,9 @@ $("#pane").addEventListener("click", async e => {
       if (!REDUCE) celebrate(0, 0, it.name);
     } else if (t.dataset.act === "curse") {
       const it = SHOP.catalog.find(i => i.id === t.dataset.id);
-      const sel = t.closest(".item").querySelector(".target");
-      if (!sel.value) return toast("<b>!</b> Pick a player first", true);
-      const who = esc(sel.selectedOptions[0].textContent);
-      const r = await api("/api/shop/curse", { id: it.id, target: sel.value });
+      const who = esc(curseRivals().find(p => p.id === curseTarget)?.pseudo || "");
+      if (it.consent && !(await confirmCurse(it, who))) return;
+      const r = await api("/api/shop/curse", { id: it.id, target: curseTarget, consent: it.consent ? true : undefined });
       setBalance(r.balance);
       toast(`<b>${it.name}</b> on ${who}${r.stolen ? `, +${fmt(r.stolen)}` : ""}`);
       sfx.tick();
@@ -1238,7 +1249,22 @@ $("#pot-form").addEventListener("submit", async e => {
 
 let lastFeed = null;
 
-let BOARD = null;
+let BOARD = null, curseTarget = null;
+
+// a curse on someone's AI opens a confirmation: the box must be ticked before "Cast it" wakes up
+function confirmCurse(it, who) {
+  const d = $("#confirm"), box = $("#confirm-box"), ok = $("#confirm-ok");
+  $("#confirm-glyph").innerHTML = preview(it).replace(/^<div class="glyph">|<\/div>$/g, "");
+  $("#confirm-title").textContent = it.name;
+  $("#confirm-text").innerHTML = `${curseTarget === "me" ? "On yourself" : `On ${who}`}: ${esc(it.desc)}`;
+  $("#confirm-price").textContent = `${fmt(priceOf(it.price))} chips`;
+  box.checked = false; ok.disabled = true;
+  box.onchange = () => { ok.disabled = !box.checked; sfx.tick(); };
+  d.showModal();
+  return new Promise(res => { d.onclose = () => res(d.returnValue === "ok" && box.checked); });
+}
+// alone on the local casino, the only target is yourself, to see what a curse does
+const curseRivals = () => ONLINE ? (BOARD?.players || []).filter(p => !ME || p.id !== ME.id) : [{ id: "me", pseudo: "Me" }];
 function renderBoard(b) {
   BOARD = b;
   $("#lboard").innerHTML = b.players.map((p, i) => `<li class="${ME && p.id === ME.id ? "me" : ""}">
@@ -1310,8 +1336,8 @@ async function openChest(kind) {
   if (r.reward.rarity === "legendary") sfx.jackpot(); else if (r.reward.rarity !== "common") sfx.win(r.reward.rarity === "epic");
   await poll();
   const c = SHOP.chests[kind], free = W.free_chests[kind] || 0;
-  $("#op-again").textContent = free ? "Open the next one" : `Open another (${fmt(c.price)})`;
-  $("#op-again").disabled = !free && c.price > balance;
+  $("#op-again").textContent = free ? "Open the next one" : `Open another (${fmt(priceOf(c.price))})`;
+  $("#op-again").disabled = !free && priceOf(c.price) > balance;
   $("#op-close").disabled = false;
   busy = false;
   ($("#op-again").disabled ? $("#op-close") : $("#op-again")).focus();

@@ -31,14 +31,20 @@ def main():
             if event == "PostToolUse" and payload.get("tool_name"):
                 label = f"Tool {payload['tool_name'].split('__')[-1]}"
             amount = amount * (100 + rank["claude_bonus"]) // 100
+            if w.get("curses", {}).get("freeze_until", 0) > time.time():
+                amount = 0
+            from wallet import live_effects
+            ai_pct = sum(e["pct"] for e in live_effects(w) if e["t"] == "ai")
+            amount = max(0, amount * (100 + ai_pct) // 100)
             if w["boosts"].get("claude_x2_until", 0) > time.time():
                 amount *= 2
                 label += " · ×2"
             if event == "Stop":
                 mission_event(w, "claude_stop")
-            w["balance"] += amount
-            w["earned_total"] += amount
-            add_event(w, amount, label)
+            if amount:
+                w["balance"] += amount
+                w["earned_total"] += amount
+                add_event(w, amount, label)
 
 if __name__ == "__main__":
     try:

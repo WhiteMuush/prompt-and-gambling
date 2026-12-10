@@ -1,20 +1,19 @@
 // Entry gate: online, a session (or an invite link) is required before the casino loads.
 // Locally, /api/me does not exist and the casino loads straight away.
-// Light or dark: the system setting, unless the player picked one. Applied here, before the first paint.
-const darkQuery = matchMedia("(prefers-color-scheme: dark)");
-window.isDark = () => (localStorage.getItem("mode") || (darkQuery.matches ? "dark" : "light")) === "dark";
+// Light (the red Lounge) is the default; dark only if the player picked it. Applied before the first paint.
+window.isDark = () => localStorage.getItem("mode") === "dark";
 window.applyTheme = (equipped = document.body.dataset.equipped || "papier") => {
   document.body.dataset.equipped = equipped;
   document.body.dataset.theme = equipped === "papier" ? (isDark() ? "nuit" : "bordeaux") : equipped;
   document.dispatchEvent(new Event("themechange"));
 };
 applyTheme();
-darkQuery.addEventListener("change", () => { if (!localStorage.getItem("mode")) applyTheme(); });
 
 // Curtain: a burgundy panel, letters dropping in, then a split along the diagonal (the portfolio entrance).
 // close: the two halves first slide in from the corners and meet, onCovered runs once the screen is hidden.
 window.curtain = (lines, { close = false, onCovered, quick = false } = {}) => {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { onCovered?.(); return; }
+  window.curtainBusy = true;
   const half = () => {
     const h = document.createElement("div");
     h.className = "intro-half";
@@ -59,7 +58,7 @@ window.curtain = (lines, { close = false, onCovered, quick = false } = {}) => {
     a.style.clipPath = CLIP_A; b.style.clipPath = CLIP_B; b.style.visibility = "visible";
     a.animate([{ transform: "none" }, { transform: "translate(-100%,-100%)" }], { duration: SPLIT, easing: ease, fill: "forwards" });
     b.animate([{ transform: "none" }, { transform: "translate(100%,100%)" }], { duration: SPLIT, easing: ease, fill: "forwards" })
-      .onfinish = () => intro.remove();
+      .onfinish = () => { intro.remove(); window.curtainBusy = false; };
   }, start + (letters.length - 1) * STAGGER + DROP + HOLD);
 };
 

@@ -13,6 +13,7 @@ RUN groupadd --gid 10001 casino \
 
 WORKDIR /app
 COPY --chown=root:root server.py wallet.py ./
+COPY --chown=root:root shared ./shared
 COPY --chown=root:root static ./static
 
 USER casino

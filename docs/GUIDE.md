@@ -47,12 +47,14 @@ The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:
 - daily bonus from 200 to 1,000 depending on your rank;
 - rank bonus on these earnings (up to +50%), doubled with the Claude ×2 boost.
 
-Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned (Regular 2,000, Insider 8,000, Patron 25,000, Legend 60,000), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
+Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned: a 16-step ladder from Looser to IA-Diamond-Gambler III (IA-Gambler, then Silver, Gold, Platinum and Diamond, each in I, II, III; 400 up to 120,000 points), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
 
 ## The House
 
-- Ranks by total amount bet: Visitor, Regular (5,000), Insider (25,000), Patron (100,000), Legend (500,000). Each new rank gives a Black chest.
+- Ranks by total amount bet: a 16-step ladder from Looser to IA-Diamond-Gambler III (2,000 up to 2,000,000 wagered). Each new rank gives a Black chest.
 - Shop: free spins (10 or 50), lucky charm, roulette insurance, Claude ×2.
+- 25 boosts and 25 curses driven by one shared engine (shared/items.json): boosts raise a win or soften a loss; curses shave another player's win, lock a game, burn or steal tokens, or dress up their screen. Anything touching another player's AI points costs a million and needs a ticked "I alone am responsible" box.
+- The shop scales to your own wealth, a snapshot taken once a day: a casual balance pays the base price, a rich one pays up to double, a broke one gets a discount.
 - Curses, online only, cast on another player from the leaderboard: Black cat (next 5 slots wins halved), Rain cloud (rain on their screen for an hour), Freeze (no AI earnings for an hour), Pickpocket (steal 10%, up to 5,000). Always pricier than what they can take, and nothing blocks them.
 - Chests: one free House chest every day, odds shown by rarity.
 - Daily missions: 4 drawn every morning, a free chest when all are claimed.

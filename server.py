@@ -12,7 +12,9 @@ sys.path.insert(0, str(ROOT))
 import math  # noqa: E402
 import time  # noqa: E402
 from wallet import (wallet, add_history, add_event, rank_of, ensure_missions,  # noqa: E402
-                    mission_event, MISSION_POOL, JACKPOT_SEED, RANKS)
+                    mission_event, MISSION_POOL, JACKPOT_SEED, RANKS,
+                    EXTRA, EFFECT_ITEMS, live_effects, add_effect,
+                    price_mult, scaled_price)
 
 HOST = os.environ.get("CASINO_HOST", "127.0.0.1")
 PORT = int(os.environ.get("CASINO_PORT", "7777"))
@@ -26,6 +28,8 @@ class BetError(Exception):
 def stake(w, amount):
     if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
         raise BetError("Invalid bet")
+    if w.get("_betcap") and amount > w["_betcap"]:
+        raise BetError(f"Bets capped at {w['_betcap']} by a curse")
     if amount > w["balance"]:
         raise BetError("Not enough tokens")
     w["balance"] -= amount
@@ -73,6 +77,10 @@ def play_slots(w, body):
         payout += jackpot
         w["jackpot"] = JACKPOT_SEED
         label = "JACKPOT"
+    if mult > 1 and w["curses"]["jinx"] > 0:
+        w["curses"]["jinx"] -= 1
+        payout //= 2
+        label += ", halved by the black cat"
     lucky = False
     if mult > 1 and b["lucky"] > 0:
         b["lucky"] -= 1
@@ -506,6 +514,11 @@ CATALOG = [
     {"id": "insurance", "cat": "boost", "name": "Insurance", "desc": "Your next lost roulette spin gives back half the bet.", "price": 700, "rank": 0},
     {"id": "claude2", "cat": "boost", "name": "Claude ×2", "desc": "Your Claude Code earnings double for one hour.", "price": 1500, "rank": 1},
     {"id": "free50", "cat": "boost", "name": "Fifty free spins", "desc": "Fifty 25-token spins on the slots.", "price": 2800, "rank": 1},
+    # curses need other players: shown here, cast only on the online casino
+    {"id": "curse:jinx", "cat": "curse", "name": "Black cat", "desc": "Their next 5 slots wins are halved.", "price": 6000, "rank": 0},
+    {"id": "curse:cloud", "cat": "curse", "name": "Rain cloud", "desc": "Rain over their screen for an hour.", "price": 5000, "rank": 0},
+    {"id": "curse:freeze", "cat": "curse", "name": "Freeze", "desc": "Their AI earns nothing for an hour.", "price": 1000000, "rank": 1, "consent": True},
+    {"id": "curse:pickpocket", "cat": "curse", "name": "Pickpocket", "desc": "Steal 10% of their tokens, up to 5,000.", "price": 15000, "rank": 2},
     # themes: they only change colors
     {"id": "theme:papier", "cat": "theme", "name": "Classic", "desc": "Light or dark, your choice.", "price": 0, "rank": 0},
     {"id": "theme:minuit", "cat": "theme", "name": "Midnight", "desc": "", "price": 5000, "rank": 0},
@@ -522,6 +535,7 @@ CATALOG = [
     {"id": "back:etoile", "cat": "back", "name": "Spark", "desc": "The jackpot spark on the back of every card.", "price": 5000, "rank": 2},
     {"id": "back:or", "cat": "back", "name": "Gold", "desc": "Not in the shop. Only in chests.", "price": None, "rank": 0},
 ]
+CATALOG += [dict(i, cat="boost") for i in EXTRA["boosts"]] + [dict(i, cat="curse") for i in EXTRA["curses"]]
 ITEMS = {i["id"]: i for i in CATALOG}
 EXCLUSIVES = ["theme:or", "back:or"]
 
@@ -556,6 +570,15 @@ def grant(w, kind, value):
         b["free_spins"] += 10 * value
     elif kind == "free50":
         b["free_spins"] += 50 * value
+    elif kind in EFFECT_ITEMS:
+        e = EFFECT_ITEMS[kind]["effect"]
+        if e["t"] == "spins":
+            b["free_spins"] += e["n"] * value
+        elif e["t"] == "grant":
+            grant(w, e["kind"], e["n"] * value)
+        else:
+            for _ in range(value):
+                add_effect(w, EFFECT_ITEMS[kind])
     elif kind == "lucky":
         b["lucky"] += value
     elif kind == "insurance":
@@ -565,19 +588,20 @@ def grant(w, kind, value):
 
 def shop_buy(w, body):
     item = ITEMS.get(body.get("id"))
-    if not item or item["price"] is None:
+    if not item or item["price"] is None or item["cat"] == "curse":
         raise BetError("Item not found")
     if rank_of(w)["index"] < item["rank"]:
         raise BetError(f"Rank {RANKS[item['rank']][0]} required")
     if item["cat"] != "boost" and item["id"] in w["owned"]:
         raise BetError("Already in your collection")
-    stake(w, item["price"])
+    price = scaled_price(w, item["price"])
+    stake(w, price)
     if item["cat"] == "boost":
         grant(w, item["id"], 1)
     else:
         w["owned"].append(item["id"])
         w["equipped"][item["cat"]] = item["id"].split(":")[1]
-    add_event(w, -item["price"], f"Purchase, {item['name']}", "shop")
+    add_event(w, -price, f"Purchase, {item['name']}", "shop")
     return {"ok": True, "item": item["id"]}
 
 def shop_equip(w, body):
@@ -599,8 +623,8 @@ def shop_chest(w, body):
     else:
         if rank_of(w)["index"] < chest["rank"]:
             raise BetError(f"Rank {RANKS[chest['rank']][0]} required")
-        stake(w, chest["price"])
-        paid = chest["price"]
+        paid = scaled_price(w, chest["price"])
+        stake(w, paid)
     table = chest["table"]
     weight, rkind, value, rarity = rng.choices(table, weights=[t[0] for t in table])[0]
     item = None
@@ -611,7 +635,7 @@ def shop_chest(w, body):
         else:
             rkind, value = "tokens", 10000
     if rkind == "cosmetic":
-        missing = [i["id"] for i in CATALOG if i["cat"] != "boost" and i["price"] and i["id"] not in w["owned"]]
+        missing = [i["id"] for i in CATALOG if i["cat"] in ("theme", "back") and i["price"] and i["id"] not in w["owned"]]
         if missing:
             item = ITEMS[rng.choice(missing)]
         else:
@@ -650,7 +674,54 @@ def missions_claim(w, body):
             return {"ok": True}
     raise BetError("Unknown mission")
 
-ACTIONS = {"shop/buy": shop_buy, "shop/equip": shop_equip, "shop/chest": shop_chest, "missions/claim": missions_claim}
+IN_PLAY = {"blackjack": "bj_hand", "mines": "mines_game", "crash": "crash_game", "poker": "poker_game"}
+GAME_LABEL = {"slots": "The slots", "roulette": "Roulette", "blackjack": "Blackjack", "poker": "Poker", "mines": "Mines", "crash": "Crash"}
+
+def check_lock(w, game):
+    if IN_PLAY.get(game) and w.get(IN_PLAY[game]):
+        return
+    lock = next((e for e in live_effects(w) if e["t"] == "lock" and e["g"] in ("*", game)), None)
+    if lock:
+        mins = -(-(lock["until"] - time.time()) // 60)
+        raise BetError(f"{'Every game' if lock['g'] == '*' else GAME_LABEL[game]} closed to you for {int(mins)} min, {EFFECT_ITEMS[lock['id']]['name']}")
+
+# alone on the local casino: a curse can only be cast on yourself, to see what it does
+def shop_curse(w, body):
+    item = ITEMS.get(body.get("id"))
+    if not item or item["cat"] != "curse":
+        raise BetError("Curse not found")
+    if body.get("target") != "me":
+        raise BetError("Pick a player first")
+    if item.get("consent") and body.get("consent") is not True:
+        raise BetError("Tick the box: you alone are responsible")
+    if rank_of(w)["index"] < item["rank"]:
+        raise BetError(f"Rank {RANKS[item['rank']][0]} required")
+    price = scaled_price(w, item["price"])
+    stake(w, price)
+    add_event(w, -price, f"Curse, {item['name']}", "shop")
+    kind, now, stolen = item["id"].split(":")[1], time.time(), 0
+    c = w["curses"]
+    if kind == "jinx":
+        c["jinx"] += 5
+    elif kind == "cloud":
+        c["cloud_until"] = max(c["cloud_until"], now) + 3600
+    elif kind == "freeze":
+        c["freeze_until"] = max(c["freeze_until"], now) + 3600
+    elif kind == "pickpocket":
+        stolen = min(5000, max(0, w["balance"]) * 10 // 100)
+    elif "effect" in item:
+        e = item["effect"]
+        if e["t"] == "burn":
+            lost = min(e["cap"], max(0, w["balance"]) * e["pct"] // 100)
+            w["balance"] -= lost
+        elif e["t"] in ("steal", "spins"):
+            pass  # taking from yourself: nothing moves
+        else:
+            add_effect(w, item, "yourself")
+    add_event(w, 0, f"{item['name']} on yourself", "curse")
+    return {"outcome": "hit", "stolen": stolen}
+
+ACTIONS = {"shop/curse": shop_curse, "shop/buy": shop_buy, "shop/equip": shop_equip, "shop/chest": shop_chest, "missions/claim": missions_claim}
 
 def public_wallet(w, since=0):
     ensure_missions(w)
@@ -658,7 +729,10 @@ def public_wallet(w, since=0):
                  "reward": MISSION_POOL[m["id"]][3], "progress": m["progress"], "claimed": m["claimed"]}
                 for m in w["missions"]["list"]]
     return {k: w[k] for k in ("balance", "earned_total", "wagered_total", "won_total", "biggest_win",
-                              "owned", "equipped", "boosts", "free_chests", "jackpot")} | {
+                              "owned", "equipped", "boosts", "free_chests", "jackpot", "curses")} | {
+        "effects": [{k: e.get(k) for k in ("id", "t", "n", "until", "fx", "by")} for e in live_effects(w)],
+        "price_mult": price_mult(w),
+        "curse_events": [e for e in w["events"] if e["id"] > since and e.get("source") == "curse"][-5:],
         "events": [e for e in w["events"] if e["id"] > since and e.get("source", "claude") == "claude"][-15:],
         "last_event": w["event_seq"],
         "rank": rank_of(w),
@@ -736,7 +810,22 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": "Unknown action"}, 404)
         try:
             with wallet() as w:
-                result = handler(w, body)
+                game = route.removeprefix("play/") if route.startswith("play/") else None
+                try:
+                    if game:
+                        check_lock(w, game)
+                        caps = [e["max"] for e in live_effects(w) if e["t"] == "betcap"]
+                        w["_betcap"] = min(caps) if caps else 0
+                    w["_fx"] = None
+                    result = handler(w, body)
+                    if w["_fx"]:
+                        if isinstance(result.get("payout"), int):
+                            result["payout"] += w["_fx"]["delta"]
+                        result["effects"] = w["_fx"]["used"]
+                        result["effect_delta"] = w["_fx"]["delta"]
+                finally:
+                    w.pop("_betcap", None)
+                    w.pop("_fx", None)
                 result["balance"] = w["balance"]
             return self.send_json(result)
         except BetError as e:

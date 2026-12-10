@@ -398,7 +398,7 @@ describe("Claude Code earnings", () => {
     C.earn(w, "Stop");
     t += 60;
     C.earn(w, "Stop");
-    assert.equal(w.balance, 200 + 25 + 25);
+    assert.equal(w.balance, 150 + 25 + 25);
   });
   test("tool earns 2", () => {
     w.last_daily = C.today();
@@ -416,19 +416,19 @@ describe("Claude Code earnings", () => {
     w.last_daily = C.today();
     w.ai_total = 8000;
     C.earn(w, "Stop");
-    assert.equal(w.balance, 27);
+    assert.equal(w.balance, 33);
     w.boosts.claude_x2_until = t + 600;
     t += 60;
     C.earn(w, "Stop");
-    assert.equal(w.balance, 27 + 54);
+    assert.equal(w.balance, 33 + 66);
   });
   test("ranks follow AI points, not bets, and a new rank gives a black chest", () => {
     w.last_daily = C.today();
     w.wagered_total = 10_000_000;
-    assert.equal(C.rankOf(w).name, "Visitor");
-    w.ai_total = 1990;
+    assert.equal(C.rankOf(w).name, "Looser");
+    w.ai_total = 390;
     C.earn(w, "Stop");
-    assert.equal(C.rankOf(w).name, "Regular");
+    assert.equal(C.rankOf(w).name, "IA-Gambler I");
     assert.equal(w.free_chests.noir, 1);
   });
   test("daily AI earnings cap, reset the next day", () => {
@@ -441,7 +441,7 @@ describe("Claude Code earnings", () => {
     assert.ok(C.earn(w, "Stop") > 0);
   });
   test("unknown event only earns the daily bonus", () => {
-    assert.equal(C.earn(w, "Bidon"), 200);
+    assert.equal(C.earn(w, "Bidon"), 150);
   });
 });
 
@@ -472,6 +472,14 @@ describe("Lounge and Night become the free light and dark modes", () => {
 });
 
 describe("curses and their counters", () => {
+  test("Freeze touches another player's AI: a million, and the caster ticks the box", () => {
+    fresh({ balance: 2000000, ai_total: 10000000 });
+    assert.throws(() => C.curseCast(w, "curse:freeze"), BetError); // box not ticked
+    assert.equal(w.balance, 2000000);
+    const before = w.balance, paid = C.scaledPrice(w, 1000000);
+    C.curseCast(w, "curse:freeze", true);
+    assert.equal(w.balance, before - paid);
+  });
   test("casting costs the price, and needs the rank and the tokens", () => {
     fresh({ balance: 20000 });
     C.curseCast(w, "curse:jinx");
@@ -518,5 +526,129 @@ describe("curses and their counters", () => {
     delete old.curses;
     C.normalize(old);
     assert.equal(old.curses.jinx, 0);
+  });
+});
+
+describe("the 25 boosts and 25 curses engine", () => {
+  const ids = cat => C.CATALOG.filter(i => i.cat === cat && i.effect).map(i => i.id);
+  test("25 new boosts and 25 new curses, none can pay back its price", () => {
+    assert.equal(ids("boost").length, 25);
+    assert.equal(ids("curse").length, 25);
+    for (const i of C.CATALOG.filter(i => i.effect && (i.effect.t === "win" || i.effect.t === "refund"))) {
+      assert.ok(i.price >= i.effect.cap * i.effect.n * 2, i.id);
+    }
+    for (const i of C.CATALOG.filter(i => i.effect?.t === "ai" && i.cat === "curse")) assert.equal(i.price, 1000000);
+  });
+  test("a win boost adds to the profit, capped, and wears out", () => {
+    fresh({ balance: 10000, ai_total: 1e7 });
+    call("shop/buy", { id: "midas" });
+    rng.weighted = () => "cherry"; // triple hearts ×5
+    const r = call("play/slots", { bet: 100 });
+    assert.equal(r.payout, 500 + 400);
+    assert.deepEqual(r.effects, ["Midas"]);
+    assert.equal(call("play/slots", { bet: 100 }).payout, 500);
+  });
+  test("a refund boost softens a loss, never more than the loss", () => {
+    fresh({ balance: 10000, ai_total: 1e7 });
+    call("shop/buy", { id: "comeback" });
+    const reels = ["cherry", "lemon", "bell"];
+    let i = 0;
+    rng.weighted = () => reels[i++ % 3];
+    const before = w.balance;
+    const r = call("play/slots", { bet: 300 });
+    assert.equal(r.payout, 300);
+    assert.equal(w.balance, before);
+    assert.equal(call("play/slots", { bet: 300 }).payout, 0);
+  });
+  test("a cut curse shaves the profit, never below the bet back", () => {
+    fresh({ balance: 10000 });
+    C.curseReceive(w, "curse:hex", "Bob");
+    rng.weighted = () => "cherry";
+    assert.equal(call("play/slots", { bet: 100 }).payout, 100 + 200);
+  });
+  test("a lock closes the game, with time left and who did it", () => {
+    fresh({ balance: 10000 });
+    C.curseReceive(w, "curse:outoforder", "Bob");
+    assert.throws(() => call("play/slots", { bet: 10 }), /closed to you for 15 min, Out of order from Bob/);
+    deps.now = () => original.now() + 901;
+    rng.weighted = () => "cherry";
+    assert.ok(call("play/slots", { bet: 10 }));
+  });
+  test("penny table caps bets, not shop prices", () => {
+    fresh({ balance: 10000 });
+    C.curseReceive(w, "curse:pennytable", "Bob");
+    fails("play/slots", { bet: 51 });
+    rng.weighted = () => "cherry";
+    assert.ok(call("play/slots", { bet: 50 }));
+    assert.ok(call("shop/buy", { id: "clover" }));
+  });
+  test("burn, steal and spin thief", () => {
+    fresh({ balance: 100000 });
+    C.curseReceive(w, "curse:taxman", "Bob");
+    assert.equal(w.balance, 97000);
+    const r = C.curseReceive(w, "curse:burglar", "Bob");
+    assert.equal(r.stolen, 10000);
+    assert.equal(w.balance, 87000);
+    w.boosts.free_spins = 10;
+    assert.equal(C.curseReceive(w, "curse:spinthief", "Bob").spins, 10);
+    assert.equal(w.boosts.free_spins, 0);
+  });
+  test("durations extend and show up as screen effects", () => {
+    fresh();
+    C.curseReceive(w, "curse:fog", "Bob");
+    C.curseReceive(w, "curse:fog", "Bob");
+    const fog = C.publicWallet(w).effects.filter(e => e.fx === "fog");
+    assert.equal(fog.length, 1);
+    assert.ok(fog[0].until - original.now() > 7000);
+  });
+  test("AI boosts and brain fog change AI earnings", () => {
+    fresh({ last_daily: C.today() });
+    C.curseReceive(w, "curse:brainfog", "Bob");
+    const half = C.earn(w, "Stop");
+    fresh({ last_daily: C.today() });
+    const full = C.earn(w, "Stop");
+    assert.equal(half, Math.floor(full / 2));
+    fresh({ last_daily: C.today(), balance: 5000 });
+    call("shop/buy", { id: "claude15" });
+    assert.equal(C.earn(w, "Stop"), Math.floor(full * 1.5));
+    assert.throws(() => C.curseCast({ ...w, balance: 2000000, ai_total: 1e7 }, "curse:brainfog"), BetError);
+  });
+  test("spin packs and lucky packs", () => {
+    fresh({ balance: 20000, ai_total: 1e7 });
+    call("shop/buy", { id: "free25" });
+    call("shop/buy", { id: "lucky5" });
+    assert.equal(w.boosts.free_spins, 25);
+    assert.equal(w.boosts.lucky, 5);
+  });
+});
+
+describe("the shop scales to your own wealth, once a day", () => {
+  test("tiers: broke is cheaper, rich is dearer", () => {
+    assert.equal(C.wealthTier(100), 0.5);
+    assert.equal(C.wealthTier(50000), 1);
+    assert.equal(C.wealthTier(300000), 1.3);
+    assert.equal(C.wealthTier(5000000), 2);
+  });
+  test("a rich player pays the scaled price, snapshot held for the day", () => {
+    fresh({ balance: 1000000, ai_total: 1e7 });
+    const paid = C.scaledPrice(w, 600);
+    assert.equal(paid, 950); // 600 * 1.6 = 960, rounded to the nearest 50
+    const b = w.balance;
+    call("shop/buy", { id: "free10" });
+    assert.equal(w.balance, b - paid);
+    // spending down within the day does not cheapen the shop
+    w.balance = 100;
+    assert.equal(C.priceMult(w), 1.6);
+  });
+  test("the multiplier is exposed to the page", () => {
+    fresh({ balance: 300000 });
+    assert.equal(C.publicWallet(w).price_mult, 1.3);
+  });
+  test("a new day re-reads your wealth", () => {
+    fresh({ balance: 1000000 });
+    assert.equal(C.priceMult(w), 1.6);
+    w.balance = 1000;
+    w.shop.day = "2000-01-01";
+    assert.equal(C.priceMult(w), 0.75);
   });
 });

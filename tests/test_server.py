@@ -198,7 +198,7 @@ class House(unittest.TestCase):
 
     def test_ranks(self):
         fresh(wagered_total=25_000)
-        self.assertEqual(W.rank_of(state())["name"], "Insider")
+        self.assertEqual(W.rank_of(state())["name"], "IA-Silver-Gambler III")
 
 
 if __name__ == "__main__":
@@ -278,9 +278,9 @@ class Rewards(unittest.TestCase):
         self.assertEqual(state()["free_chests"]["maison"], 1)
 
     def test_new_rank_gives_black_chest(self):
-        fresh(balance=10_000, wagered_total=4_990)
+        fresh(balance=10_000, wagered_total=3_290)
         call(S.play_slots, {"bet": 20})
-        self.assertEqual(W.rank_of(state())["name"], "Regular")
+        self.assertEqual(W.rank_of(state())["name"], "IA-Gambler II")
         self.assertEqual(state()["free_chests"]["noir"], 1)
 
 
@@ -561,3 +561,82 @@ class Poker(unittest.TestCase):
         for bad in ([5], [0, 0], "01", [True]):
             with self.assertRaises(S.BetError):
                 call(S.play_poker, {"action": "draw", "hold": bad})
+
+
+
+class CursesOffline(unittest.TestCase):
+    def test_curses_are_listed_but_cannot_be_bought_or_won(self):
+        self.assertTrue(any(i["cat"] == "curse" for i in S.CATALOG))
+        w = W._default()
+        w["balance"] = 100000
+        with self.assertRaises(S.BetError):
+            S.shop_buy(w, {"id": "curse:jinx"})
+
+    def test_local_curse_on_yourself(self):
+        w = W._default()
+        w["balance"] = 100000
+        with self.assertRaises(S.BetError):
+            S.shop_curse(w, {"id": "curse:jinx", "target": "someone"})
+        S.shop_curse(w, {"id": "curse:jinx", "target": "me"})
+        self.assertEqual(w["balance"], 94000)
+        self.assertEqual(w["curses"]["jinx"], 5)
+        S.shop_curse(w, {"id": "curse:cloud", "target": "me"})
+        self.assertGreater(w["curses"]["cloud_until"], 0)
+
+    def test_freeze_needs_the_box_ticked(self):
+        w = W._default()
+        w["balance"] = 2000000
+        w["ai_total"] = 10000000
+        w["wagered_total"] = 10000000
+        with self.assertRaises(S.BetError):
+            S.shop_curse(w, {"id": "curse:freeze", "target": "me"})
+        self.assertEqual(w["balance"], 2000000)
+        before, paid = w["balance"], W.scaled_price(w, 1000000)
+        S.shop_curse(w, {"id": "curse:freeze", "target": "me", "consent": True})
+        self.assertEqual(w["balance"], before - paid)
+
+
+class EffectsEngine(unittest.TestCase):
+    def tearDown(self):
+        if "choices" in S.rng.__dict__:
+            del S.rng.choices
+
+    def test_catalog_has_25_and_25(self):
+        self.assertEqual(sum(1 for i in S.CATALOG if i["cat"] == "boost" and "effect" in i), 25)
+        self.assertEqual(sum(1 for i in S.CATALOG if i["cat"] == "curse" and "effect" in i), 25)
+
+    def test_win_boost_and_lock(self):
+        fresh(balance=10000, wagered_total=10_000_000)
+        with W.wallet() as w:
+            S.grant(w, "midas", 1)
+            W.settle(w, "slots", 100, 500)
+            self.assertEqual(w["balance"], 10400)
+            self.assertEqual(W.settle(w, "slots", 100, 500), 0)
+            S.shop_curse(w, {"id": "curse:outoforder", "target": "me"})
+            with self.assertRaises(S.BetError):
+                S.check_lock(w, "slots")
+            S.check_lock(w, "roulette")
+
+    def test_refund_and_cut(self):
+        fresh(balance=10000)
+        with W.wallet() as w:
+            S.grant(w, "comeback", 1)
+            self.assertEqual(W.settle(w, "mines", 300, 0), 300)
+            W.add_effect(w, W.EFFECT_ITEMS["curse:hex"], "x")
+            self.assertEqual(W.settle(w, "crash", 100, 300), -100)
+            w.pop("_fx", None)
+
+
+class ShopScaling(unittest.TestCase):
+    def test_tiers_and_daily_snapshot(self):
+        self.assertEqual(W.wealth_tier(100), 0.5)
+        self.assertEqual(W.wealth_tier(50000), 1)
+        self.assertEqual(W.wealth_tier(300000), 1.3)
+        w = W._default()
+        w["balance"] = 1000000
+        self.assertEqual(W.price_mult(w), 1.6)
+        self.assertEqual(W.scaled_price(w, 600), 950)
+        w["balance"] = 1000
+        self.assertEqual(W.price_mult(w), 1.6)  # held for the day
+        w["shop"]["day"] = "2000-01-01"
+        self.assertEqual(W.price_mult(w), 0.75)  # new day re-reads

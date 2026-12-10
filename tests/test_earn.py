@@ -35,7 +35,7 @@ class Earn(unittest.TestCase):
         self.hook({"hook_event_name": "Stop"})
         self.hook({"hook_event_name": "Stop"})
         w = self.wallet()
-        self.assertEqual(w["balance"], 1000 + 200 + 25 + 25)
+        self.assertEqual(w["balance"], 1000 + 150 + 25 + 25)
 
     def test_tool_earns_5(self):
         self.seed(balance=0)
@@ -45,7 +45,7 @@ class Earn(unittest.TestCase):
     def test_rank_bonus(self):
         self.seed(balance=0, wagered_total=25_000)
         self.hook({"hook_event_name": "Stop"})
-        self.assertEqual(self.wallet()["balance"], 30)
+        self.assertEqual(self.wallet()["balance"], 31)
 
     def test_claude_x2(self):
         self.seed(balance=0)

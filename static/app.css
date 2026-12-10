@@ -498,8 +498,8 @@ body.gated>:not(.gate):not(.intro):not(script){display:none!important}
 .intro b{font-weight:400;display:inline-block;white-space:nowrap}
 .intro span{display:inline-block}
 @media (max-width:600px){.intro .pg{font-size:17vw;line-height:1.05}.intro .w{font-size:9vw}}
-.intro .w{color:#f4f3f2;font-size:clamp(28px,6vw,72px)}
-.intro .pg{color:#f2c46d;font-size:clamp(44px,11.5vw,168px)}
+.intro .w{color:color-mix(in srgb,var(--hl) 45%,#fff);font-size:clamp(28px,6vw,72px)}
+.intro .pg{color:var(--hl);font-size:clamp(44px,11.5vw,168px)}
 .gate form{display:flex;flex-direction:column;gap:12px}
 .gate input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--fg);padding:8px 2px;color:var(--fg);font:400 24px "DM Serif Display",serif}
 .gate input{transition:border-color .3s}
@@ -664,9 +664,12 @@ body[data-theme=velours]:is([data-back=bordeaux],:not([data-back])){--back:#4320
 /* Shop: curses thrown at other players, and their target picker */
 .shop-group{margin:40px 0 16px;font:400 clamp(26px,4vh,34px)/1 "DM Serif Display",serif}
 .item.curse .glyph{color:var(--hl)}
-.item .target{width:100%;min-height:44px;margin-top:auto;margin-bottom:10px;padding:0 12px;border-radius:999px;border:1px solid var(--ui);background:transparent;color:var(--fg);font:500 15px "DM Sans",sans-serif}
-.item .target option{background:var(--bg);color:var(--fg)}
-.item.curse>button{margin-top:0}
+.targets{display:flex;gap:8px;margin:0 0 18px;overflow-x:auto;scrollbar-width:none;padding-right:48px;-webkit-mask:linear-gradient(90deg,#000 calc(100% - 64px),transparent);mask:linear-gradient(90deg,#000 calc(100% - 64px),transparent)}
+.targets::-webkit-scrollbar{display:none}
+.chip-target{flex:none;white-space:nowrap}
+.chip-target{min-height:40px;padding:0 18px;border-radius:999px;border:1px solid var(--ui);color:var(--fg);font:500 15px "DM Sans",sans-serif;transition:background .2s,color .2s,border-color .2s}
+.chip-target:hover{border-color:var(--fg)}
+.chip-target.on{background:var(--fg);border-color:var(--fg);color:var(--paper)}
 body[data-back=damier],[data-back-preview=damier]{--back:repeating-conic-gradient(#1d1d1b 0 25%,#fbfaf7 0 50%) 0 0/14px 14px;--glyph:""}
 body[data-back=neon],[data-back-preview=neon]{--back:#0d0b1a radial-gradient(circle at 50% 50%,rgba(255,61,170,.45),transparent 60%);--glyph:"✻";--glyph-c:#5ff2ff}
 /* Rain cloud curse: a rain veil over the whole screen for an hour, never in the way of a click */
@@ -676,5 +679,37 @@ body.rain::after{content:"";position:fixed;inset:-40px 0 0;z-index:40;pointer-ev
 @keyframes rain{to{background-position:0 140px}}
 @media (prefers-reduced-motion:reduce){body.rain::after{animation:none}}
 /* the right side of House scrolls on its own when there is more than one screen of items */
-#pane{max-height:calc(100dvh - 250px);overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 24px 2px;scrollbar-width:thin;scrollbar-color:var(--ui) transparent}
+#pane{max-height:calc(100dvh - 250px);overflow-y:auto;overscroll-behavior:contain;padding:2px 8px 24px 2px;scrollbar-width:none}
+#pane::-webkit-scrollbar{display:none}
 @media (max-width:760px){#pane{max-height:calc(100dvh - 260px)}}
+/* confirmation before cursing someone's AI */
+.confirm{width:min(420px,calc(100vw - 32px));margin:auto;padding:0;border:0;border-radius:20px;background:var(--bg);color:var(--fg);box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.confirm::backdrop{background:rgba(10,4,4,.6);backdrop-filter:blur(4px)}
+.confirm[open]{animation:confirm-in .35s var(--ease)}
+@keyframes confirm-in{from{opacity:0;transform:translateY(16px) scale(.97)}}
+.confirm form{display:flex;flex-direction:column;align-items:center;text-align:center;padding:36px 32px 28px}
+.confirm-glyph{display:grid;place-items:center;width:84px;height:84px;margin-bottom:18px;border-radius:50%;background:var(--card);color:var(--hl);font:400 40px "DM Serif Display",serif}
+.confirm h3{margin:0 0 8px;font:400 34px/1 "DM Serif Display",serif}
+.confirm p{margin:0;font-size:15px;line-height:1.45;color:var(--muted)}
+.confirm .confirm-price{margin:14px 0 22px;font:800 28px "Thunder","Anton",sans-serif;letter-spacing:.04em;color:var(--hl)}
+.consent{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border-radius:12px;background:var(--card);font-size:15px;text-align:left;cursor:pointer}
+.consent input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--hl);cursor:pointer}
+.confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;margin-top:18px}
+.confirm-actions button{min-height:48px;padding:0 12px}
+.confirm-actions .primary:disabled{opacity:.35;cursor:not-allowed}
+@media (prefers-reduced-motion:reduce){.confirm[open]{animation:none}}
+/* screen curses: they only dress up the casino page, never touch the machine */
+@keyframes fall{to{background-position:0 160px,0 220px}}
+@keyframes shake{10%{transform:translate(-2px,1px)}20%{transform:translate(3px,-2px)}30%{transform:translate(-3px,2px)}40%{transform:translate(2px,2px)}50%{transform:translate(-1px,-1px)}60%{transform:translate(2px,-2px)}70%{transform:translate(-2px,1px)}80%{transform:translate(1px,2px)}90%{transform:translate(-1px,-1px)}}
+@keyframes hue{to{filter:hue-rotate(360deg) saturate(1.8)}}
+body.fx-snow::after{content:"";position:fixed;inset:-40px 0 0;z-index:40;pointer-events:none;opacity:.6;
+  background:radial-gradient(2px 2px at 30% 10%,#fff,transparent),radial-gradient(3px 3px at 70% 40%,#fff,transparent);background-size:140px 160px,200px 220px;animation:fall 3s linear infinite}
+body.fx-fog::after{content:"";position:fixed;inset:0;z-index:40;pointer-events:none;background:rgba(220,222,228,.4);backdrop-filter:blur(3px)}
+body.fx-quake{animation:shake .5s linear infinite}
+body.fx-mono{filter:grayscale(1)}
+body.fx-flip{transform:rotate(180deg)}
+body.fx-disco{animation:hue 4s linear infinite}
+body.fx-tiny{transform:scale(.6);transform-origin:top center}
+@media (prefers-reduced-motion:reduce){body.fx-quake,body.fx-disco{animation:none}}
+.shop-rate{margin:0 0 18px;font-size:14px}
+.shop-rate b{color:var(--hl)}

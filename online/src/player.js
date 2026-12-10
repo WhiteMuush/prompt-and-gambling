@@ -80,8 +80,9 @@ export class Player extends DurableObject {
   wallet(since) {
     const w = this.load();
     const missionsBefore = w.missions.date;
+    const shopBefore = w.shop?.day;
     const out = C.publicWallet(w, since);
-    if (w.missions.date !== missionsBefore) this.save(w, "day", w.balance);
+    if (w.missions.date !== missionsBefore || w.shop?.day !== shopBefore) this.save(w, "day", w.balance);
     return out;
   }
 
@@ -148,13 +149,13 @@ export class Player extends DurableObject {
   }
 
   // a curse bought here and thrown at another player; the price is taken before it flies
-  async curseCast(id, targetId) {
+  async curseCast(id, targetId, consent) {
     if (this.limited()) return { status: 429, body: { error: "Too many requests, slow down a little" } };
     const me = this.get("profile");
     if (!me || targetId === me.id) return { status: 400, body: { error: "Pick another player" } };
     const w = this.load(), before = w.balance;
     let item;
-    try { item = C.curseCast(w, id); } catch (e) {
+    try { item = C.curseCast(w, id, consent); } catch (e) {
       if (e instanceof C.BetError) return { status: 400, body: { error: e.message } };
       throw e;
     }
@@ -171,8 +172,8 @@ export class Player extends DurableObject {
       this.publish(back, null);
       throw e;
     }
-    if (r.stolen) this.curseLoot(r.stolen, r.target);
-    return { status: 200, body: { outcome: r.outcome, stolen: r.stolen || 0, balance: this.load().balance } };
+    if (r.stolen || r.spins) this.curseLoot(r.stolen || 0, r.target, r.spins || 0);
+    return { status: 200, body: { outcome: r.outcome, stolen: r.stolen || 0, spins: r.spins || 0, balance: this.load().balance } };
   }
 
   curseReceive(id, from) {
@@ -183,10 +184,11 @@ export class Player extends DurableObject {
     return { ...r, target: this.get("profile")?.pseudo || "someone" };
   }
 
-  curseLoot(amount, from) {
+  curseLoot(amount, from, spins = 0) {
     const w = this.load(), before = w.balance;
     w.balance += amount;
-    C.addEvent(w, amount, `Pickpocketed ${from}`, "shop");
+    w.boosts.free_spins += spins;
+    C.addEvent(w, amount, spins ? `${spins} free spins taken from ${from}` : `Pickpocketed ${from}`, "shop");
     this.save(w, "loot", before);
     this.publish(w, null);
   }

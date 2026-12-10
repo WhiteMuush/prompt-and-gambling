@@ -12,6 +12,19 @@
 <section class="hero">
   <h1 id="title"></h1>
   <div class="rules" id="rules" popover></div>
+  <dialog class="confirm" id="confirm" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <div class="confirm-glyph" id="confirm-glyph" aria-hidden="true"></div>
+      <h3 id="confirm-title"></h3>
+      <p id="confirm-text"></p>
+      <p class="confirm-price" id="confirm-price"></p>
+      <label class="consent"><input type="checkbox" id="confirm-box"><span>I alone am responsible for this</span></label>
+      <div class="confirm-actions">
+        <button class="ghost" value="cancel">Cancel</button>
+        <button class="primary" value="ok" id="confirm-ok" disabled>Cast it</button>
+      </div>
+    </form>
+  </dialog>
   <div class="balance">
     <span id="balance" aria-live="off" aria-label="Balance">&nbsp;</span>
   </div>

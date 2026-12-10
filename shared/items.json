@@ -1,0 +1,699 @@
+{
+ "boosts": [
+  {
+   "id": "free25",
+   "name": "Twenty-five free spins",
+   "desc": "Twenty-five 25-token spins on the slots.",
+   "price": 1500,
+   "rank": 0,
+   "glyph": "25",
+   "effect": {
+    "t": "spins",
+    "n": 25
+   }
+  },
+  {
+   "id": "free100",
+   "name": "Hundred free spins",
+   "desc": "A hundred 25-token spins on the slots.",
+   "price": 5500,
+   "rank": 2,
+   "glyph": "100",
+   "effect": {
+    "t": "spins",
+    "n": 100
+   }
+  },
+  {
+   "id": "lucky5",
+   "name": "Five lucky charms",
+   "desc": "Your next five paid slots wins are doubled.",
+   "price": 4500,
+   "rank": 1,
+   "glyph": "♣5",
+   "effect": {
+    "t": "grant",
+    "kind": "lucky",
+    "n": 5
+   }
+  },
+  {
+   "id": "clover",
+   "name": "Clover",
+   "desc": "Your next 3 slots wins pay double profit, up to +300.",
+   "price": 2000,
+   "rank": 0,
+   "glyph": "✤",
+   "effect": {
+    "t": "win",
+    "g": "slots",
+    "pct": 100,
+    "cap": 300,
+    "n": 3
+   }
+  },
+  {
+   "id": "hotstreak",
+   "name": "Hot streak",
+   "desc": "Your next 10 slots wins pay +25%, up to +200.",
+   "price": 4000,
+   "rank": 0,
+   "glyph": "✺",
+   "effect": {
+    "t": "win",
+    "g": "slots",
+    "pct": 25,
+    "cap": 200,
+    "n": 10
+   }
+  },
+  {
+   "id": "redthread",
+   "name": "Red thread",
+   "desc": "Your next 3 roulette wins pay +50%, up to +300.",
+   "price": 1800,
+   "rank": 0,
+   "glyph": "◉",
+   "effect": {
+    "t": "win",
+    "g": "roulette",
+    "pct": 50,
+    "cap": 300,
+    "n": 3
+   }
+  },
+  {
+   "id": "ace",
+   "name": "Ace up the sleeve",
+   "desc": "Your next 3 blackjack wins pay +50%, up to +400.",
+   "price": 2400,
+   "rank": 0,
+   "glyph": "A",
+   "effect": {
+    "t": "win",
+    "g": "blackjack",
+    "pct": 50,
+    "cap": 400,
+    "n": 3
+   }
+  },
+  {
+   "id": "pokerface",
+   "name": "Poker face",
+   "desc": "Your next 3 poker wins pay +50%, up to +500.",
+   "price": 3000,
+   "rank": 1,
+   "glyph": "♠",
+   "effect": {
+    "t": "win",
+    "g": "poker",
+    "pct": 50,
+    "cap": 500,
+    "n": 3
+   }
+  },
+  {
+   "id": "sapper",
+   "name": "Sapper's luck",
+   "desc": "Your next 3 Mines wins pay +40%, up to +400.",
+   "price": 2400,
+   "rank": 0,
+   "glyph": "✦",
+   "effect": {
+    "t": "win",
+    "g": "mines",
+    "pct": 40,
+    "cap": 400,
+    "n": 3
+   }
+  },
+  {
+   "id": "afterburner",
+   "name": "Afterburner",
+   "desc": "Your next 3 Crash wins pay +40%, up to +400.",
+   "price": 2400,
+   "rank": 0,
+   "glyph": "↗",
+   "effect": {
+    "t": "win",
+    "g": "crash",
+    "pct": 40,
+    "cap": 400,
+    "n": 3
+   }
+  },
+  {
+   "id": "golden",
+   "name": "Golden touch",
+   "desc": "Your next 5 wins, any game, pay +30%, up to +500.",
+   "price": 5000,
+   "rank": 1,
+   "glyph": "✧",
+   "effect": {
+    "t": "win",
+    "g": "*",
+    "pct": 30,
+    "cap": 500,
+    "n": 5
+   }
+  },
+  {
+   "id": "midas",
+   "name": "Midas",
+   "desc": "Your next win, any game, pays double profit, up to +2,000.",
+   "price": 4000,
+   "rank": 2,
+   "glyph": "M",
+   "effect": {
+    "t": "win",
+    "g": "*",
+    "pct": 100,
+    "cap": 2000,
+    "n": 1
+   }
+  },
+  {
+   "id": "marathon",
+   "name": "Marathon",
+   "desc": "Your next 30 wins, any game, pay +10%, up to +300.",
+   "price": 18000,
+   "rank": 2,
+   "glyph": "30",
+   "effect": {
+    "t": "win",
+    "g": "*",
+    "pct": 10,
+    "cap": 300,
+    "n": 30
+   }
+  },
+  {
+   "id": "highroller",
+   "name": "High roller",
+   "desc": "Your next 5 wins, any game, pay +20%, up to +1,500.",
+   "price": 16000,
+   "rank": 3,
+   "glyph": "♛",
+   "effect": {
+    "t": "win",
+    "g": "*",
+    "pct": 20,
+    "cap": 1500,
+    "n": 5
+   }
+  },
+  {
+   "id": "secondwind",
+   "name": "Second wind",
+   "desc": "Your next 3 blackjack losses give back half, up to 300.",
+   "price": 1800,
+   "rank": 0,
+   "glyph": "↺",
+   "effect": {
+    "t": "refund",
+    "g": "blackjack",
+    "pct": 50,
+    "cap": 300,
+    "n": 3
+   }
+  },
+  {
+   "id": "parachute",
+   "name": "Parachute",
+   "desc": "Your next 3 Crash losses give back half, up to 400.",
+   "price": 2400,
+   "rank": 0,
+   "glyph": "☂︎",
+   "effect": {
+    "t": "refund",
+    "g": "crash",
+    "pct": 50,
+    "cap": 400,
+    "n": 3
+   }
+  },
+  {
+   "id": "blastsuit",
+   "name": "Blast suit",
+   "desc": "Your next 3 Mines losses give back half, up to 400.",
+   "price": 2400,
+   "rank": 0,
+   "glyph": "⛨",
+   "effect": {
+    "t": "refund",
+    "g": "mines",
+    "pct": 50,
+    "cap": 400,
+    "n": 3
+   }
+  },
+  {
+   "id": "softlanding",
+   "name": "Soft landing",
+   "desc": "Your next 3 poker losses give back half, up to 400.",
+   "price": 2400,
+   "rank": 1,
+   "glyph": "▽",
+   "effect": {
+    "t": "refund",
+    "g": "poker",
+    "pct": 50,
+    "cap": 400,
+    "n": 3
+   }
+  },
+  {
+   "id": "cushion",
+   "name": "Cushion",
+   "desc": "Your next 10 slots losses give back a quarter, up to 100.",
+   "price": 2000,
+   "rank": 0,
+   "glyph": "◡",
+   "effect": {
+    "t": "refund",
+    "g": "slots",
+    "pct": 25,
+    "cap": 100,
+    "n": 10
+   }
+  },
+  {
+   "id": "insurance5",
+   "name": "Insurance pack",
+   "desc": "Your next 5 roulette losses give back half, up to 500.",
+   "price": 5000,
+   "rank": 1,
+   "glyph": "½5",
+   "effect": {
+    "t": "refund",
+    "g": "roulette",
+    "pct": 50,
+    "cap": 500,
+    "n": 5
+   }
+  },
+  {
+   "id": "safetynet",
+   "name": "Safety net",
+   "desc": "Your next 5 losses, any game, give back 30%, up to 300.",
+   "price": 3000,
+   "rank": 1,
+   "glyph": "#",
+   "effect": {
+    "t": "refund",
+    "g": "*",
+    "pct": 30,
+    "cap": 300,
+    "n": 5
+   }
+  },
+  {
+   "id": "comeback",
+   "name": "Comeback",
+   "desc": "Your next loss, any game, is refunded, up to 1,000.",
+   "price": 2500,
+   "rank": 1,
+   "glyph": "⟲",
+   "effect": {
+    "t": "refund",
+    "g": "*",
+    "pct": 100,
+    "cap": 1000,
+    "n": 1
+   }
+  },
+  {
+   "id": "claude15",
+   "name": "Claude ×1.5",
+   "desc": "Your AI earnings +50% for two hours.",
+   "price": 1500,
+   "rank": 0,
+   "glyph": "×1.5",
+   "effect": {
+    "t": "ai",
+    "pct": 50,
+    "secs": 7200
+   }
+  },
+  {
+   "id": "claude3",
+   "name": "Claude ×3",
+   "desc": "Your AI earnings triple for thirty minutes.",
+   "price": 2500,
+   "rank": 1,
+   "glyph": "×3",
+   "effect": {
+    "t": "ai",
+    "pct": 200,
+    "secs": 1800
+   }
+  },
+  {
+   "id": "claudeday",
+   "name": "Claude all day",
+   "desc": "Your AI earnings double for eight hours.",
+   "price": 9000,
+   "rank": 2,
+   "glyph": "×2·8h",
+   "effect": {
+    "t": "ai",
+    "pct": 100,
+    "secs": 28800
+   }
+  }
+ ],
+ "curses": [
+  {
+   "id": "curse:brokenmirror",
+   "name": "Broken mirror",
+   "desc": "Their next 10 wins, any game, pay 25% less profit.",
+   "price": 9000,
+   "rank": 1,
+   "glyph": "⌇",
+   "effect": {
+    "t": "cut",
+    "g": "*",
+    "pct": 25,
+    "n": 10
+   }
+  },
+  {
+   "id": "curse:colddeck",
+   "name": "Cold deck",
+   "desc": "Their next 5 blackjack wins pay half the profit.",
+   "price": 6000,
+   "rank": 0,
+   "glyph": "❅",
+   "effect": {
+    "t": "cut",
+    "g": "blackjack",
+    "pct": 50,
+    "n": 5
+   }
+  },
+  {
+   "id": "curse:riggedwheel",
+   "name": "Rigged wheel",
+   "desc": "Their next 5 roulette wins pay half the profit.",
+   "price": 6000,
+   "rank": 0,
+   "glyph": "◎",
+   "effect": {
+    "t": "cut",
+    "g": "roulette",
+    "pct": 50,
+    "n": 5
+   }
+  },
+  {
+   "id": "curse:badbeat",
+   "name": "Bad beat",
+   "desc": "Their next 5 poker wins pay half the profit.",
+   "price": 6000,
+   "rank": 0,
+   "glyph": "♤",
+   "effect": {
+    "t": "cut",
+    "g": "poker",
+    "pct": 50,
+    "n": 5
+   }
+  },
+  {
+   "id": "curse:turbulence",
+   "name": "Turbulence",
+   "desc": "Their next 5 Crash wins pay half the profit.",
+   "price": 6000,
+   "rank": 0,
+   "glyph": "↘",
+   "effect": {
+    "t": "cut",
+    "g": "crash",
+    "pct": 50,
+    "n": 5
+   }
+  },
+  {
+   "id": "curse:sinkhole",
+   "name": "Sinkhole",
+   "desc": "Their next 5 Mines wins pay half the profit.",
+   "price": 6000,
+   "rank": 0,
+   "glyph": "◌",
+   "effect": {
+    "t": "cut",
+    "g": "mines",
+    "pct": 50,
+    "n": 5
+   }
+  },
+  {
+   "id": "curse:hex",
+   "name": "Hex",
+   "desc": "Their next 3 wins, any game, pay half the profit.",
+   "price": 12000,
+   "rank": 2,
+   "glyph": "⬡",
+   "effect": {
+    "t": "cut",
+    "g": "*",
+    "pct": 50,
+    "n": 3
+   }
+  },
+  {
+   "id": "curse:closedtable",
+   "name": "Closed table",
+   "desc": "Blackjack is closed to them for 15 minutes.",
+   "price": 7000,
+   "rank": 0,
+   "glyph": "⊘",
+   "effect": {
+    "t": "lock",
+    "g": "blackjack",
+    "secs": 900
+   }
+  },
+  {
+   "id": "curse:outoforder",
+   "name": "Out of order",
+   "desc": "The slots are closed to them for 15 minutes.",
+   "price": 7000,
+   "rank": 0,
+   "glyph": "✕",
+   "effect": {
+    "t": "lock",
+    "g": "slots",
+    "secs": 900
+   }
+  },
+  {
+   "id": "curse:velvetrope",
+   "name": "Velvet rope",
+   "desc": "Every game is closed to them for 5 minutes.",
+   "price": 20000,
+   "rank": 2,
+   "glyph": "‖",
+   "effect": {
+    "t": "lock",
+    "g": "*",
+    "secs": 300
+   }
+  },
+  {
+   "id": "curse:taxman",
+   "name": "Taxman",
+   "desc": "Burns 5% of their tokens, up to 3,000.",
+   "price": 9000,
+   "rank": 1,
+   "glyph": "§",
+   "effect": {
+    "t": "burn",
+    "pct": 5,
+    "cap": 3000
+   }
+  },
+  {
+   "id": "curse:burglar",
+   "name": "Burglar",
+   "desc": "Steal 20% of their tokens, up to 10,000.",
+   "price": 40000,
+   "rank": 3,
+   "glyph": "⌂",
+   "effect": {
+    "t": "steal",
+    "pct": 20,
+    "cap": 10000
+   }
+  },
+  {
+   "id": "curse:spinthief",
+   "name": "Spin thief",
+   "desc": "Steal up to 25 of their free spins.",
+   "price": 4000,
+   "rank": 0,
+   "glyph": "⟳",
+   "effect": {
+    "t": "spins",
+    "n": 25
+   }
+  },
+  {
+   "id": "curse:pennytable",
+   "name": "Penny table",
+   "desc": "Their bets are capped at 50 for 30 minutes.",
+   "price": 8000,
+   "rank": 1,
+   "glyph": "¢",
+   "effect": {
+    "t": "betcap",
+    "max": 50,
+    "secs": 1800
+   }
+  },
+  {
+   "id": "curse:snowstorm",
+   "name": "Snowstorm",
+   "desc": "Snow over their screen for an hour.",
+   "price": 4000,
+   "rank": 0,
+   "glyph": "❄︎",
+   "effect": {
+    "t": "screen",
+    "fx": "snow",
+    "secs": 3600
+   }
+  },
+  {
+   "id": "curse:fog",
+   "name": "Fog",
+   "desc": "Thick fog on their screen for an hour.",
+   "price": 4000,
+   "rank": 0,
+   "glyph": "≋",
+   "effect": {
+    "t": "screen",
+    "fx": "fog",
+    "secs": 3600
+   }
+  },
+  {
+   "id": "curse:earthquake",
+   "name": "Earthquake",
+   "desc": "Their screen shakes for 15 minutes.",
+   "price": 5000,
+   "rank": 0,
+   "glyph": "⌁",
+   "effect": {
+    "t": "screen",
+    "fx": "quake",
+    "secs": 900
+   }
+  },
+  {
+   "id": "curse:noir",
+   "name": "Film noir",
+   "desc": "Their casino loses its colours for an hour.",
+   "price": 3000,
+   "rank": 0,
+   "glyph": "◐",
+   "effect": {
+    "t": "screen",
+    "fx": "mono",
+    "secs": 3600
+   }
+  },
+  {
+   "id": "curse:headstand",
+   "name": "Headstand",
+   "desc": "Their screen turns upside down for 5 minutes.",
+   "price": 8000,
+   "rank": 1,
+   "glyph": "⅁",
+   "effect": {
+    "t": "screen",
+    "fx": "flip",
+    "secs": 300
+   }
+  },
+  {
+   "id": "curse:disco",
+   "name": "Disco",
+   "desc": "Their colours go wild for 15 minutes.",
+   "price": 4000,
+   "rank": 0,
+   "glyph": "✺",
+   "effect": {
+    "t": "screen",
+    "fx": "disco",
+    "secs": 900
+   }
+  },
+  {
+   "id": "curse:jammedwheel",
+   "name": "Jammed wheel",
+   "desc": "Roulette is closed to them for 15 minutes.",
+   "price": 7000,
+   "rank": 0,
+   "glyph": "⊗",
+   "effect": {
+    "t": "lock",
+    "g": "roulette",
+    "secs": 900
+   }
+  },
+  {
+   "id": "curse:grounded",
+   "name": "Grounded",
+   "desc": "Crash is closed to them for 15 minutes.",
+   "price": 7000,
+   "rank": 0,
+   "glyph": "⊥",
+   "effect": {
+    "t": "lock",
+    "g": "crash",
+    "secs": 900
+   }
+  },
+  {
+   "id": "curse:fenced",
+   "name": "Fenced off",
+   "desc": "Mines is closed to them for 15 minutes.",
+   "price": 7000,
+   "rank": 0,
+   "glyph": "⌗",
+   "effect": {
+    "t": "lock",
+    "g": "mines",
+    "secs": 900
+   }
+  },
+  {
+   "id": "curse:shrinkray",
+   "name": "Shrink ray",
+   "desc": "Their casino shrinks for 30 minutes.",
+   "price": 5000,
+   "rank": 0,
+   "glyph": "⇲",
+   "effect": {
+    "t": "screen",
+    "fx": "tiny",
+    "secs": 1800
+   }
+  },
+  {
+   "id": "curse:brainfog",
+   "name": "Brain fog",
+   "desc": "Their AI earns half for two hours.",
+   "price": 1000000,
+   "rank": 1,
+   "glyph": "∿",
+   "effect": {
+    "t": "ai",
+    "pct": -50,
+    "secs": 7200
+   },
+   "consent": true
+  }
+ ]
+}

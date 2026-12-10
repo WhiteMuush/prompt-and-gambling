@@ -256,7 +256,7 @@ async function handleApi(request, env, url) {
   if (path === "shop/curse") {
     if (typeof body.target !== "string" || typeof body.id !== "string") return fail(400, "Invalid request");
     if (!(await registry(env).isPlayer(body.target))) return fail(400, "Player not found");
-    const r = await p.curseCast(body.id, body.target);
+    const r = await p.curseCast(body.id, body.target, body.consent === true);
     return json(r.body, r.status);
   }
     if (path === "pot/deposit") {

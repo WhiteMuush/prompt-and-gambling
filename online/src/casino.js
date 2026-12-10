@@ -1,6 +1,7 @@
 // Casino rules, ported from server.py and wallet.py.
 // Every function works on an in-memory wallet `w`; storage lives elsewhere.
 import { rng } from "./rng.js";
+import EXTRA from "../../shared/items.json" with { type: "json" };
 
 export class BetError extends Error {}
 
@@ -34,11 +35,22 @@ export const JACKPOT_SEED = 5000;
 // name, AI points threshold, bonus on AI earnings (%), daily bonus.
 // Ranks follow points earned with the AI, capped per day: they cannot be farmed by replaying games.
 export const RANKS = [
-  ["Visitor", 0, 0, 200],
-  ["Regular", 2_000, 5, 250],
-  ["Insider", 8_000, 10, 300],
-  ["Patron", 25_000, 15, 400],
-  ["Legend", 60_000, 20, 500],
+  ["Looser", 0, 0, 150],
+  ["IA-Gambler I", 400, 4, 240],
+  ["IA-Gambler II", 600, 8, 330],
+  ["IA-Gambler III", 900, 12, 420],
+  ["IA-Silver-Gambler I", 1400, 16, 510],
+  ["IA-Silver-Gambler II", 2000, 20, 600],
+  ["IA-Silver-Gambler III", 3100, 24, 690],
+  ["IA-Gold-Gambler I", 4600, 28, 780],
+  ["IA-Gold-Gambler II", 6900, 32, 870],
+  ["IA-Gold-Gambler III", 10000, 36, 960],
+  ["IA-Platinum-Gambler I", 16000, 40, 1050],
+  ["IA-Platinum-Gambler II", 24000, 44, 1140],
+  ["IA-Platinum-Gambler III", 35000, 48, 1230],
+  ["IA-Diamond-Gambler I", 53000, 52, 1320],
+  ["IA-Diamond-Gambler II", 80000, 56, 1410],
+  ["IA-Diamond-Gambler III", 120000, 60, 1500],
 ];
 
 export const MISSION_POOL = {
@@ -65,6 +77,8 @@ export function defaultWallet() {
     equipped: { theme: "papier", back: "bordeaux" },
     boosts: { free_spins: 0, lucky: 0, insurance: 0, claude_x2_until: 0 },
     curses: { jinx: 0, freeze_until: 0, cloud_until: 0 },
+    effects: [],
+    shop: { day: "", mult: 1 },
     free_chests: { maison: 0, noir: 0 },
     jackpot: JACKPOT_SEED,
     missions: { date: "", list: [], bonus_claimed: false },
@@ -113,12 +127,33 @@ export function rankOf(w) {
 }
 
 export function addHistory(w, game, bet, payout, detail) {
+  payout += settle(w, game, bet, payout);
   w.history.push({ game, bet, payout, detail, ts: floor(deps.now()) });
   w.history = w.history.slice(-30);
   w.wagered_total += bet;
   if (bet) missionEvent(w, "wager", bet);
   w.won_total += payout;
   w.biggest_win = Math.max(w.biggest_win, payout - bet);
+}
+
+/* ---- Shop that scales to your own wealth, snapshot once a day ---- */
+// a casual balance pays the base price; the richer you wake up, the dearer the shop
+export function wealthTier(bal) {
+  if (bal < 500) return 0.5;
+  if (bal < 2000) return 0.75;
+  if (bal < 120000) return 1;
+  if (bal < 500000) return 1.3;
+  if (bal < 2000000) return 1.6;
+  return 2;
+}
+export function priceMult(w) {
+  const day = today();
+  if (!w.shop || w.shop.day !== day) w.shop = { day, mult: wealthTier(Math.max(0, w.balance)) };
+  return w.shop.mult;
+}
+export function scaledPrice(w, price) {
+  if (!price) return price;
+  return Math.max(50, Math.round(price * priceMult(w) / 50) * 50);
 }
 
 // reproducible daily draw: the same missions all day
@@ -167,6 +202,7 @@ export const LUCKY_MAX = 600, INSURANCE_MAX = 500, JACKPOT_FULL_BET = 100;
 // max is the bet ceiling for games; shop prices pass Infinity, they are not bets
 export function stake(w, amount, max = MAX_BET) {
   if (!isInt(amount) || amount <= 0) throw new BetError("Invalid bet");
+  if (max !== Infinity && w._betcap && amount > w._betcap) throw new BetError(`Bets capped at ${w._betcap} by a curse`);
   if (amount > max) throw new BetError(`Maximum bet is ${MAX_BET.toLocaleString("en-US")}`);
   if (amount > w.balance) throw new BetError("Not enough tokens");
   w.balance -= amount;
@@ -198,6 +234,9 @@ export function earn(w, event) {
     w.ai_last[event] = deps.now();
     amount = floor(amount * (100 + rank.claude_bonus) / 100);
     if (w.curses.freeze_until > deps.now()) return gained;
+    const aiPct = liveEffects(w).filter(e => e.t === "ai").reduce((a, e) => a + e.pct, 0);
+    amount = Math.max(0, floor(amount * (100 + aiPct) / 100));
+    if (!amount) return gained;
     if (w.boosts.claude_x2_until > deps.now()) {
       amount *= 2;
       label += ", doubled";
@@ -664,7 +703,7 @@ export const CATALOG = [
   { id: "free50", cat: "boost", name: "Fifty free spins", desc: "Fifty 25-token spins on the slots.", price: 2800, rank: 1 },
   { id: "curse:jinx", cat: "curse", name: "Black cat", desc: "Their next 5 slots wins are halved.", price: 6000, rank: 0, online: true },
   { id: "curse:cloud", cat: "curse", name: "Rain cloud", desc: "Rain over their screen for an hour.", price: 5000, rank: 0, online: true },
-  { id: "curse:freeze", cat: "curse", name: "Freeze", desc: "Their AI earns nothing for an hour.", price: 10000, rank: 1, online: true },
+  { id: "curse:freeze", cat: "curse", name: "Freeze", desc: "Their AI earns nothing for an hour.", price: 1000000, rank: 1, online: true, consent: true },
   { id: "curse:pickpocket", cat: "curse", name: "Pickpocket", desc: "Steal 10% of their tokens, up to 5,000.", price: 15000, rank: 2, online: true },
   { id: "theme:papier", cat: "theme", name: "Classic", desc: "Light or dark, your choice.", price: 0, rank: 0 },
   { id: "theme:minuit", cat: "theme", name: "Midnight", desc: "", price: 5000, rank: 0 },
@@ -680,6 +719,7 @@ export const CATALOG = [
   { id: "back:etoile", cat: "back", name: "Spark", desc: "The jackpot spark on the back of every card.", price: 5000, rank: 2 },
   { id: "back:or", cat: "back", name: "Gold", desc: "Not in the shop. Only in chests.", price: null, rank: 0 },
 ];
+CATALOG.push(...EXTRA.boosts.map(i => ({ ...i, cat: "boost" })), ...EXTRA.curses.map(i => ({ ...i, cat: "curse", online: true })));
 const ITEMS = Object.fromEntries(CATALOG.map(i => [i.id, i]));
 const EXCLUSIVES = ["theme:or", "back:or"];
 
@@ -714,6 +754,12 @@ function grant(w, kind, value) {
   else if (kind === "lucky") b.lucky += value;
   else if (kind === "insurance") b.insurance += value;
   else if (kind === "claude2") b.claude_x2_until = Math.max(b.claude_x2_until, deps.now()) + 3600 * value;
+  else if (Object.hasOwn(ITEMS, kind) && ITEMS[kind].effect) {
+    const e = ITEMS[kind].effect;
+    if (e.t === "spins") b.free_spins += e.n * value;
+    else if (e.t === "grant") grant(w, e.kind, e.n * value);
+    else for (let i = 0; i < value; i++) addEffect(w, ITEMS[kind]);
+  }
 }
 
 function shopBuy(w, body) {
@@ -721,26 +767,88 @@ function shopBuy(w, body) {
   if (!item || item.price === null || !Object.hasOwn(ITEMS, body.id) || item.cat === "curse") throw new BetError("Item not found");
   if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
   if (item.cat !== "boost" && w.owned.includes(item.id)) throw new BetError("Already in your collection");
-  if (item.price > 0) stake(w, item.price, Infinity);
+  const price = scaledPrice(w, item.price);
+  if (price > 0) stake(w, price, Infinity);
   if (item.cat === "boost") grant(w, item.id, 1);
   else {
     w.owned.push(item.id);
     w.equipped[item.cat] = item.id.split(":")[1];
   }
-  addEvent(w, -item.price, `Purchase, ${item.name}`, "shop");
+  addEvent(w, -price, `Purchase, ${item.name}`, "shop");
   return { ok: true, item: item.id };
+}
+
+/* ---- Effects from shared/items.json: boosts you buy, curses others cast on you ---- */
+const IN_PLAY = { blackjack: "bj_hand", mines: "mines_game", crash: "crash_game", poker: "poker_game" };
+const GAME_LABEL = { slots: "The slots", roulette: "Roulette", blackjack: "Blackjack", poker: "Poker", mines: "Mines", crash: "Crash" };
+
+export function liveEffects(w) {
+  const t = deps.now();
+  w.effects = (w.effects || []).filter(e => (e.n === undefined || e.n > 0) && (!e.until || e.until > t));
+  return w.effects;
+}
+
+// uses stack (two Clovers = six wins), durations extend (two Fogs = two hours)
+function addEffect(w, item, by = null) {
+  const e = item.effect, now = deps.now();
+  if (e.secs) {
+    const same = liveEffects(w).find(x => x.id === item.id);
+    if (same) { same.until = Math.max(same.until, now) + e.secs; return; }
+  }
+  const x = { id: item.id, t: e.t };
+  for (const k of ["g", "pct", "cap", "n", "max", "fx"]) if (e[k] !== undefined) x[k] = e[k];
+  if (e.secs) x.until = now + e.secs;
+  if (by) x.by = by;
+  w.effects.push(x);
+}
+
+// called once per finished round: boosts add to a win or soften a loss, curses shave a win
+function settle(w, game, bet, payout) {
+  const fx = liveEffects(w).filter(e => (e.g === "*" || e.g === game) && e.n > 0);
+  let delta = 0;
+  const used = [];
+  if (payout > bet) {
+    const profit = payout - bet;
+    for (const e of fx.filter(e => e.t === "win" || e.t === "cut")) {
+      delta += e.t === "win" ? Math.min(e.cap, floor(profit * e.pct / 100)) : -floor(profit * e.pct / 100);
+      e.n -= 1; used.push(ITEMS[e.id].name);
+    }
+    delta = Math.max(delta, -profit);
+  } else if (payout < bet) {
+    for (const e of fx.filter(e => e.t === "refund")) {
+      delta += Math.min(e.cap, floor((bet - payout) * e.pct / 100));
+      e.n -= 1; used.push(ITEMS[e.id].name);
+    }
+    delta = Math.min(delta, bet - payout);
+  }
+  if (!used.length) return 0;
+  w.balance += delta;
+  w._fx = { delta: (w._fx?.delta || 0) + delta, used: [...new Set([...(w._fx?.used || []), ...used])] };
+  return delta;
+}
+
+function checkLock(w, game) {
+  if (IN_PLAY[game] && w[IN_PLAY[game]]) return;
+  const lock = liveEffects(w).find(e => e.t === "lock" && (e.g === "*" || e.g === game));
+  if (lock) {
+    const min = Math.ceil((lock.until - deps.now()) / 60);
+    throw new BetError(`${lock.g === "*" ? "Every game" : GAME_LABEL[game]} closed to you for ${min} min, ${ITEMS[lock.id].name}${lock.by ? ` from ${lock.by}` : ""}`);
+  }
 }
 
 /* ---- Curses: bought by one player, landed on another. The worker carries them between the two. ---- */
 export const CURSE_HOUR = 3600, JINX_WINS = 5, PICKPOCKET_PCT = 10, PICKPOCKET_MAX = 5000;
 
 // the caster pays first; the price is gone whatever the target had in store
-export function curseCast(w, id) {
+// a curse that touches another player's AI needs the caster to take the blame, box ticked
+export function curseCast(w, id, consent = false) {
   const item = Object.hasOwn(ITEMS, id) ? ITEMS[id] : null;
   if (!item || item.cat !== "curse") throw new BetError("Curse not found");
+  if (item.consent && consent !== true) throw new BetError("Tick the box: you alone are responsible");
   if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
-  stake(w, item.price, Infinity);
-  addEvent(w, -item.price, `Curse, ${item.name}`, "shop");
+  const price = scaledPrice(w, item.price);
+  stake(w, price, Infinity);
+  addEvent(w, -price, `Curse, ${item.name}`, "shop");
   return item;
 }
 
@@ -755,8 +863,19 @@ export function curseReceive(w, id, from) {
     stolen = Math.min(PICKPOCKET_MAX, floor(Math.max(0, w.balance) * PICKPOCKET_PCT / 100));
     w.balance -= stolen;
   }
+  let spins = 0;
+  const e = item.effect;
+  if (e) {
+    const cut = Math.min(e.cap ?? Infinity, floor(Math.max(0, w.balance) * (e.pct || 0) / 100));
+    if (e.t === "steal") stolen = cut;
+    else if (e.t === "burn") w.balance -= cut;
+    else if (e.t === "spins") { spins = Math.min(e.n, w.boosts.free_spins); w.boosts.free_spins -= spins; }
+    else addEffect(w, item, from);
+    if (e.t === "burn") { addEvent(w, -cut, `${item.name} from ${from}`, "curse"); return { outcome: "hit", stolen: 0, spins }; }
+  }
+  w.balance -= e?.t === "steal" ? stolen : 0;
   addEvent(w, -stolen, `${item.name} from ${from}`, "curse");
-  return { outcome: "hit", stolen };
+  return { outcome: "hit", stolen, spins };
 }
 
 function shopEquip(w, body) {
@@ -774,8 +893,8 @@ function shopChest(w, body) {
   if ((w.free_chests[kind] || 0) > 0) w.free_chests[kind] -= 1;
   else {
     if (rankOf(w).index < chest.rank) throw new BetError(`Rank ${RANKS[chest.rank][0]} required`);
-    stake(w, chest.price, Infinity);
-    paid = chest.price;
+    paid = scaledPrice(w, chest.price);
+    stake(w, paid, Infinity);
   }
   const table = chest.table;
   let [, rkind, value, rarity] = rng.weighted(table, table.map(t => t[0]));
@@ -836,6 +955,8 @@ export function publicWallet(w, since = 0) {
     events: w.events.filter(e => e.id > since && (e.source || "claude") === "claude").slice(-15),
     curse_events: w.events.filter(e => e.id > since && e.source === "curse").slice(-5),
     curses: w.curses,
+    effects: liveEffects(w).map(({ id, t, n, until, fx, by }) => ({ id, t, n, until, fx, by })),
+    price_mult: priceMult(w),
     last_event: w.event_seq,
     rank: rankOf(w),
     missions,
@@ -868,7 +989,25 @@ export function handle(w, route, body) {
     : Object.hasOwn(ACTIONS, route) && ACTIONS[route];
   if (!fn) return null;
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new BetError("Invalid request");
-  const result = fn(w, body);
+  const game = route.startsWith("play/") ? route.slice(5) : null;
+  let result;
+  try {
+    if (game) {
+      checkLock(w, game);
+      const caps = liveEffects(w).filter(e => e.t === "betcap").map(e => e.max);
+      w._betcap = caps.length ? Math.min(...caps) : 0;
+    }
+    w._fx = null;
+    result = fn(w, body);
+    if (w._fx) {
+      if (typeof result.payout === "number") result.payout += w._fx.delta;
+      result.effects = w._fx.used;
+      result.effect_delta = w._fx.delta;
+    }
+  } finally {
+    delete w._betcap;
+    delete w._fx;
+  }
   result.balance = w.balance;
   return result;
 }

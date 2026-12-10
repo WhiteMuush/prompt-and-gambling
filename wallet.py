@@ -12,13 +12,28 @@ LOCK = DATA / "wallet.lock"
 START_BALANCE = 1000
 JACKPOT_SEED = 5000
 
+# boosts and curses shared with the online casino (shared/items.json)
+EXTRA = json.loads((Path(__file__).resolve().parent / "shared" / "items.json").read_text(encoding="utf-8"))
+EFFECT_ITEMS = {i["id"]: i for i in EXTRA["boosts"] + EXTRA["curses"]}
+
 # House ranks: threshold in tokens bet, bonus on AI earnings, daily bonus
 RANKS = [
-    ("Visitor", 0, 0, 200),
-    ("Regular", 5_000, 10, 300),
-    ("Insider", 25_000, 20, 450),
-    ("Patron", 100_000, 35, 700),
-    ("Legend", 500_000, 50, 1000),
+    ("Looser", 0, 0, 150),
+    ("IA-Gambler I", 2000, 4, 240),
+    ("IA-Gambler II", 3300, 8, 330),
+    ("IA-Gambler III", 5400, 12, 420),
+    ("IA-Silver-Gambler I", 8800, 16, 510),
+    ("IA-Silver-Gambler II", 14000, 20, 600),
+    ("IA-Silver-Gambler III", 24000, 24, 690),
+    ("IA-Gold-Gambler I", 39000, 28, 780),
+    ("IA-Gold-Gambler II", 63000, 32, 870),
+    ("IA-Gold-Gambler III", 100000, 36, 960),
+    ("IA-Platinum-Gambler I", 170000, 40, 1050),
+    ("IA-Platinum-Gambler II", 280000, 44, 1140),
+    ("IA-Platinum-Gambler III", 460000, 48, 1230),
+    ("IA-Diamond-Gambler I", 750000, 52, 1320),
+    ("IA-Diamond-Gambler II", 1200000, 56, 1410),
+    ("IA-Diamond-Gambler III", 2000000, 60, 1500),
 ]
 
 MISSION_POOL = {
@@ -51,6 +66,9 @@ def _default():
         "owned": ["theme:papier", "back:bordeaux"],
         "equipped": {"theme": "papier", "back": "bordeaux"},
         "boosts": {"free_spins": 0, "lucky": 0, "insurance": 0, "claude_x2_until": 0},
+        "curses": {"jinx": 0, "freeze_until": 0, "cloud_until": 0},
+        "effects": [],
+        "shop": {"day": "", "mult": 1},
         "free_chests": {"maison": 0, "noir": 0},
         "jackpot": JACKPOT_SEED,
         "missions": {"date": "", "list": [], "bonus_claimed": False},
@@ -99,7 +117,82 @@ def add_event(w, amount, label, source="claude"):
                         "source": source, "ts": int(time.time())})
     w["events"] = w["events"][-40:]
 
+# Shop that scales to your own wealth, snapshot once a day
+def wealth_tier(bal):
+    if bal < 500:
+        return 0.5
+    if bal < 2000:
+        return 0.75
+    if bal < 120000:
+        return 1
+    if bal < 500000:
+        return 1.3
+    if bal < 2000000:
+        return 1.6
+    return 2
+
+def price_mult(w):
+    day = time.strftime("%Y-%m-%d")
+    shop = w.get("shop") or {}
+    if shop.get("day") != day:
+        w["shop"] = {"day": day, "mult": wealth_tier(max(0, w["balance"]))}
+    return w["shop"]["mult"]
+
+def scaled_price(w, price):
+    if not price:
+        return price
+    return max(50, round(price * price_mult(w) / 50) * 50)
+
+def live_effects(w):
+    t = time.time()
+    w["effects"] = [e for e in w.get("effects", []) if e.get("n", 1) > 0 and (not e.get("until") or e["until"] > t)]
+    return w["effects"]
+
+def add_effect(w, item, by=None):
+    e, now = item["effect"], time.time()
+    if e.get("secs"):
+        same = next((x for x in live_effects(w) if x["id"] == item["id"]), None)
+        if same:
+            same["until"] = max(same["until"], now) + e["secs"]
+            return
+    x = {"id": item["id"], "t": e["t"]}
+    for k in ("g", "pct", "cap", "n", "max", "fx"):
+        if k in e:
+            x[k] = e[k]
+    if e.get("secs"):
+        x["until"] = now + e["secs"]
+    if by:
+        x["by"] = by
+    w["effects"].append(x)
+
+def settle(w, game, bet, payout):
+    """Once per finished round: boosts add to a win or soften a loss, curses shave a win."""
+    fx = [e for e in live_effects(w) if e.get("g") in ("*", game) and e.get("n", 0) > 0]
+    delta, used = 0, []
+    if payout > bet:
+        profit = payout - bet
+        for e in fx:
+            if e["t"] in ("win", "cut"):
+                delta += min(e["cap"], profit * e["pct"] // 100) if e["t"] == "win" else -(profit * e["pct"] // 100)
+                e["n"] -= 1
+                used.append(EFFECT_ITEMS[e["id"]]["name"])
+        delta = max(delta, -profit)
+    elif payout < bet:
+        for e in fx:
+            if e["t"] == "refund":
+                delta += min(e["cap"], (bet - payout) * e["pct"] // 100)
+                e["n"] -= 1
+                used.append(EFFECT_ITEMS[e["id"]]["name"])
+        delta = min(delta, bet - payout)
+    if not used:
+        return 0
+    w["balance"] += delta
+    prev = w.get("_fx") or {"delta": 0, "used": []}
+    w["_fx"] = {"delta": prev["delta"] + delta, "used": list(dict.fromkeys(prev["used"] + used))}
+    return delta
+
 def add_history(w, game, bet, payout, detail):
+    payout += settle(w, game, bet, payout)
     w["history"].append({"game": game, "bet": bet, "payout": payout,
                          "detail": detail, "ts": int(time.time())})
     w["history"] = w["history"][-30:]
