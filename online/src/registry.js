@@ -24,26 +24,31 @@ export class Registry extends DurableObject {
         CREATE TABLE IF NOT EXISTS hook_tokens (hash TEXT PRIMARY KEY, player_id TEXT NOT NULL UNIQUE, created INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS setup_codes (hash TEXT PRIMARY KEY, player_id TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
       `);
+      // group invites: one link, several sign-ups. Older single-use invites already used get 0 places left
+      if (!this.sql.exec("SELECT 1 FROM pragma_table_info('invites') WHERE name = 'uses_left'").toArray().length) {
+        this.sql.exec("ALTER TABLE invites ADD COLUMN uses_left INTEGER NOT NULL DEFAULT 1");
+        this.sql.exec("UPDATE invites SET uses_left = 0 WHERE used_by IS NOT NULL");
+      }
     });
   }
 
   // an "admin" invite lets the player invite others in turn
-  createInvite(hash, label, admin = false) {
-    this.sql.exec("INSERT INTO invites (hash, label, created, expires, admin) VALUES (?, ?, ?, ?, ?)",
-      hash, label, now(), now() + INVITE_TTL, admin ? 1 : 0);
+  createInvite(hash, label, admin = false, uses = 1) {
+    this.sql.exec("INSERT INTO invites (hash, label, created, expires, admin, uses_left) VALUES (?, ?, ?, ?, ?, ?)",
+      hash, label, now(), now() + INVITE_TTL, admin ? 1 : 0, uses);
     return { expires: now() + INVITE_TTL };
   }
 
-  // the invite is consumed in the same operation that creates the player: single use only
+  // a place on the invite is consumed in the same operation that creates the player
   join(inviteHash, pseudo, pass, playerId, sessionHash) {
     const inv = this.sql.exec("SELECT * FROM invites WHERE hash = ?", inviteHash).toArray()[0];
-    if (!inv || inv.used_by || inv.expires < now()) return { error: "Invite invalid, expired or already used" };
+    if (!inv || inv.uses_left <= 0 || inv.expires < now()) return { error: "Invite invalid, expired or already used" };
     if (this.sql.exec("SELECT 1 FROM players WHERE pseudo = ?", pseudo).toArray().length) {
       return { error: "This nickname is already taken" };
     }
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("INSERT INTO players (id, pseudo, created, admin, pass) VALUES (?, ?, ?, ?, ?)", playerId, pseudo, now(), inv.admin, pass);
-      this.sql.exec("UPDATE invites SET used_by = ? WHERE hash = ?", playerId, inviteHash);
+      this.sql.exec("UPDATE invites SET used_by = ?, uses_left = uses_left - 1 WHERE hash = ?", playerId, inviteHash);
       this.sql.exec("INSERT INTO sessions (hash, player_id, expires, last_seen) VALUES (?, ?, ?, ?)",
         sessionHash, playerId, now() + SESSION_TTL, now());
     });
@@ -166,6 +171,6 @@ export class Registry extends DurableObject {
   }
 
   listInvites() {
-    return this.sql.exec("SELECT label, created, expires, used_by FROM invites ORDER BY created DESC LIMIT 50").toArray();
+    return this.sql.exec("SELECT label, created, expires, used_by, uses_left FROM invites ORDER BY created DESC LIMIT 50").toArray();
   }
 }

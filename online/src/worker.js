@@ -112,9 +112,9 @@ async function currentPlayer(request, env) {
   return registry(env).session(await sha256(c));
 }
 
-async function invite(env, url, label, admin = false) {
+async function invite(env, url, label, admin = false, uses = 1) {
   const code = token();
-  const { expires } = await registry(env).createInvite(await sha256(code), String(label || "").slice(0, 60), admin);
+  const { expires } = await registry(env).createInvite(await sha256(code), String(label || "").slice(0, 60), admin, uses);
   // the code travels in the fragment (#): it never shows up in any server log
   return { url: `${url.origin}/#join=${code}`, expires };
 }
@@ -127,7 +127,8 @@ async function handleAdmin(request, env, url) {
   const reg = registry(env);
   if (url.pathname === "/admin/invites" && request.method === "POST") {
     const body = await readJson(request);
-    return json(await invite(env, url, body.label, body.admin === true));
+    const uses = Number.isInteger(body.uses) && body.uses >= 1 && body.uses <= 100 ? body.uses : 1;
+    return json(await invite(env, url, body.label, body.admin === true && uses === 1, uses));
   }
   if (url.pathname === "/admin/invites" && request.method === "GET") return json(await reg.listInvites());
   if (url.pathname === "/admin/players" && request.method === "GET") return json(await reg.listPlayers());

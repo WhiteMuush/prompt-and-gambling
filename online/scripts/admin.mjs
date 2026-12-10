@@ -2,6 +2,7 @@
 // Online casino administration.
 //   node scripts/admin.mjs invite "Name"       creates an invite link (single use, 7 days)
 //   node scripts/admin.mjs invite-admin "You"  same, and this player can invite from the page
+//   node scripts/admin.mjs invite-group 20     one link for the whole team (20 sign-ups, 7 days)
 //   node scripts/admin.mjs players             lists the players
 //   node scripts/admin.mjs invites             lists the invites
 //   node scripts/admin.mjs password <id>       new temporary password (forgotten password)
@@ -32,13 +33,17 @@ const [cmd, arg] = process.argv.slice(2);
 if (cmd === "invite" || cmd === "invite-admin") {
   const r = await call("/admin/invites", { label: arg || "", admin: cmd === "invite-admin" });
   console.log(`${r.url}\nSingle use, valid until ${date(r.expires)}.`);
+} else if (cmd === "invite-group") {
+  const uses = Number(arg) || 20;
+  const r = await call("/admin/invites", { label: `group of ${uses}`, uses });
+  console.log(`${r.url}\nGroup link: ${uses} sign-ups, valid until ${date(r.expires)}.`);
 } else if (cmd === "players") {
   for (const p of await call("/admin/players")) {
     console.log(`${p.id}  ${p.pseudo.padEnd(20)} ${p.disabled ? "revoked" : "active "}  since ${date(p.created)}  AI ${p.hook ? "connected" : "no"}`);
   }
 } else if (cmd === "invites") {
   for (const i of await call("/admin/invites")) {
-    console.log(`${(i.label || "no name").padEnd(20)} ${i.used_by ? "used" : i.expires < Date.now() / 1000 ? "expired" : "pending"}  created ${date(i.created)}`);
+    console.log(`${(i.label || "no name").padEnd(20)} ${i.uses_left <= 0 ? "used" : i.expires < Date.now() / 1000 ? "expired" : i.uses_left > 1 || i.used_by ? `${i.uses_left} left` : "pending"}  created ${date(i.created)}`);
   }
 } else if (cmd === "password" && arg) {
   const r = await call(`/admin/players/${arg}/password`, {});

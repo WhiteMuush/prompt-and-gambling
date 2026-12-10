@@ -89,6 +89,14 @@ await check("start with 0 tokens and 5 free spins, admin season reset", async ()
   await req("/api/earn", { method: "POST", origin: null, body: { event: "Stop", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
 });
 
+await check("group invite: several sign-ups, then closed", async () => {
+  const inv = await admin("/admin/invites", { label: "team", uses: 2 });
+  const join = pseudo => req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo, password: PW } });
+  assert.equal((await join(`G1${uniq()}`)).status, 200);
+  assert.equal((await join(`G2${uniq()}`)).status, 200);
+  assert.equal((await join(`G3${uniq()}`)).status, 400);
+});
+
 await check("without a session: nothing is reachable", async () => {
   for (const p of ["/api/wallet", "/api/board", "/api/ledger", "/api/account"]) assert.equal((await req(p)).status, 401, p);
   assert.equal((await req("/api/play/slots", { method: "POST", body: { bet: 10 } })).status, 401);
