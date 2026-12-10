@@ -67,13 +67,13 @@ const setCookie = (value, maxAge) => `${COOKIE}=${value}; Path=/; Secure; HttpOn
 
 async function readJson(request) {
   const type = request.headers.get("Content-Type") || "";
-  if (!type.startsWith("application/json")) throw new Error("Content-Type application/json attendu");
+  if (!type.startsWith("application/json")) throw new Error("Content-Type application/json expected");
   const len = Number(request.headers.get("Content-Length") || 0);
-  if (len > MAX_BODY) throw new Error("Requête trop grosse");
+  if (len > MAX_BODY) throw new Error("Request too large");
   const text = await request.text();
-  if (text.length > MAX_BODY) throw new Error("Requête trop grosse");
+  if (text.length > MAX_BODY) throw new Error("Request too large");
   const body = text ? JSON.parse(text) : {};
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Requête invalide");
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request");
   return body;
 }
 
@@ -97,7 +97,7 @@ async function checkPassword(password, stored) {
   const want = Uint8Array.from(atob(hash), c => c.charCodeAt(0));
   return got.length === want.length && crypto.subtle.timingSafeEqual(got, want);
 }
-const PASSWORD_RULE = "Mot de passe de 8 caractères minimum";
+const PASSWORD_RULE = "Password must be at least 8 characters";
 const validPassword = p => typeof p === "string" && p.length >= 8 && p.length <= 200;
 // calcul fait même pour un pseudo inconnu : la durée ne révèle pas quels pseudos existent
 const DUMMY = "pbkdf2$30000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
@@ -122,7 +122,7 @@ async function invite(env, url, label, admin = false) {
 async function handleAdmin(request, env, url) {
   const auth = request.headers.get("Authorization") || "";
   if (!env.ADMIN_TOKEN || !auth.startsWith("Bearer ") || !(await sameSecret(auth.slice(7), env.ADMIN_TOKEN))) {
-    return fail(401, "Accès refusé");
+    return fail(401, "Access denied");
   }
   const reg = registry(env);
   if (url.pathname === "/admin/invites" && request.method === "POST") {
@@ -135,17 +135,17 @@ async function handleAdmin(request, env, url) {
   if (pw && request.method === "POST") {
     const temp = token().slice(0, 12);
     const pseudo = await reg.setPassword(pw[1], await hashPassword(temp));
-    if (!pseudo) return fail(404, "Joueur inconnu");
+    if (!pseudo) return fail(404, "Unknown player");
     return json({ pseudo, password: temp });
   }
   const m = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/revoke$/);
   if (m && request.method === "POST") {
     const pseudo = await reg.revokePlayer(m[1]);
-    if (!pseudo) return fail(404, "Joueur inconnu");
+    if (!pseudo) return fail(404, "Unknown player");
     await lobby(env).remove(m[1], pseudo);
     return json({ ok: true, pseudo });
   }
-  return fail(404, "Inconnu");
+  return fail(404, "Not found");
 }
 
 async function handleApi(request, env, url) {
@@ -154,14 +154,14 @@ async function handleApi(request, env, url) {
 
   // un site tiers ne peut pas déclencher d'action : l'origine doit être la nôtre
   // earn et setup viennent d'un script sur la machine du joueur, authentifié par jeton ou par code
-  if (post && path !== "earn" && path !== "setup" && request.headers.get("Origin") !== url.origin) return fail(403, "Origine refusée");
+  if (post && path !== "earn" && path !== "setup" && request.headers.get("Origin") !== url.origin) return fail(403, "Origin refused");
 
   if (path === "setup" && post) {
     const body = await readJson(request);
-    if (typeof body.code !== "string" || body.code.length > 100) return fail(400, "Code invalide");
+    if (typeof body.code !== "string" || body.code.length > 100) return fail(400, "Invalid code");
     const t = token();
     const who = await registry(env).redeemSetupCode(await sha256(body.code), await sha256(t));
-    if (!who) return fail(401, "Code expiré ou déjà utilisé : recopie la commande depuis Maison, Compte");
+    if (!who) return fail(401, "Code expired or already used: copy the command again from House, Account");
     return json({ token: t, pseudo: who.pseudo });
   }
 
@@ -169,11 +169,11 @@ async function handleApi(request, env, url) {
     const auth = request.headers.get("Authorization") || "";
     if (!auth.startsWith("Bearer ") || auth.length > 120) return fail(401, "Jeton manquant");
     const who = await registry(env).hookPlayer(await sha256(auth.slice(7)));
-    if (!who) return fail(401, "Jeton invalide");
+    if (!who) return fail(401, "Invalid token");
     const body = await readJson(request);
     if (body.check) return json({ pseudo: who.pseudo, ...(await playerOf(env, who.id).summary()) });
     if (!Object.hasOwn(EVENTS, body.event) || typeof body.id !== "string" || !/^[a-f0-9-]{8,64}$/.test(body.id)) {
-      return fail(400, "Événement invalide");
+      return fail(400, "Invalid event");
     }
     return json(await playerOf(env, who.id).earn(EVENTS[body.event], body.id));
   }
@@ -181,8 +181,8 @@ async function handleApi(request, env, url) {
   if (path === "join" && post) {
     const body = await readJson(request);
     const pseudo = String(body.pseudo || "").trim();
-    if (typeof body.code !== "string" || body.code.length > 100) return fail(400, "Invitation invalide");
-    if (!PSEUDO.test(pseudo)) return fail(400, "Pseudo de 2 à 20 caractères : lettres, chiffres, espace, point, tiret");
+    if (typeof body.code !== "string" || body.code.length > 100) return fail(400, "Invalid invite");
+    if (!PSEUDO.test(pseudo)) return fail(400, "Nickname of 2 to 20 characters: letters, digits, space, dot, dash");
     if (!validPassword(body.password)) return fail(400, PASSWORD_RULE);
     const session = token(), id = crypto.randomUUID();
     const r = await registry(env).join(await sha256(body.code), pseudo, await hashPassword(body.password), id, await sha256(session));
@@ -200,10 +200,10 @@ async function handleApi(request, env, url) {
     const reg = registry(env);
     const who = await reg.credentials(pseudo);
     const good = await checkPassword(password, who ? who.pass : DUMMY);
-    if (who && who.locked) return fail(429, "Trop d'essais : réessaie dans 15 minutes");
+    if (who && who.locked) return fail(429, "Too many attempts: try again in 15 minutes");
     if (!who || !good) {
       if (who) await reg.loginFailed(who.id);
-      return fail(401, "Pseudo ou mot de passe incorrect");
+      return fail(401, "Wrong nickname or password");
     }
     const session = token();
     await reg.loginOk(who.id, await sha256(session));
@@ -212,7 +212,7 @@ async function handleApi(request, env, url) {
 
   const me = await currentPlayer(request, env);
   if (path === "me") return json(me ? { online: true, ...me } : { online: true });
-  if (!me) return fail(401, "Connexion requise");
+  if (!me) return fail(401, "Sign-in required");
   const p = playerOf(env, me.id);
 
   if (path === "wallet" && !post) {
@@ -223,12 +223,12 @@ async function handleApi(request, env, url) {
   if (path === "board" && !post) return json(await lobby(env).board());
   if (path === "ledger" && !post) return json(await p.ledger(100));
   if (path === "live" && !post) {
-    if (request.headers.get("Origin") !== url.origin) return fail(403, "Origine refusée");
+    if (request.headers.get("Origin") !== url.origin) return fail(403, "Origin refused");
     return lobby(env).fetch(request);
   }
   if (path === "account" && !post) return json({ pseudo: me.pseudo, hook: await registry(env).hasHookToken(me.id) });
 
-  if (!post) return fail(404, "Inconnu");
+  if (!post) return fail(404, "Not found");
   const body = await readJson(request);
   if (path === "setup-code") {
     const code = token();
@@ -236,7 +236,7 @@ async function handleApi(request, env, url) {
     return json({ code });
   }
   if (path === "invite") {
-    if (!me.admin) return fail(403, "Seul l'organisateur peut inviter");
+    if (!me.admin) return fail(403, "Only the organizer can invite");
     return json(await invite(env, url, body.label));
   }
   if (path === "logout") {
@@ -244,7 +244,7 @@ async function handleApi(request, env, url) {
     return json({ ok: true }, 200, { "Set-Cookie": setCookie("", 0) });
   }
   if (path === "account/delete") {
-    if (body.confirm !== me.pseudo) return fail(400, "Tape ton pseudo pour confirmer");
+    if (body.confirm !== me.pseudo) return fail(400, "Type your nickname to confirm");
     await registry(env).deletePlayer(me.id);
     await lobby(env).remove(me.id, me.pseudo);
     await p.destroy();
@@ -270,12 +270,12 @@ export default {
           headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" },
         }));
       }
-      if (request.method !== "GET" && request.method !== "HEAD") return secure(fail(405, "Méthode refusée"));
+      if (request.method !== "GET" && request.method !== "HEAD") return secure(fail(405, "Method not allowed"));
       return secure(await env.ASSETS.fetch(request));
     } catch (e) {
-      const known = e instanceof SyntaxError || /attendu|trop grosse|invalide/.test(e.message);
+      const known = e instanceof SyntaxError || /expected|too large|Invalid request/.test(e.message);
       if (!known) console.error(e);
-      return secure(fail(known ? 400 : 500, known ? "Requête invalide" : "Erreur interne"));
+      return secure(fail(known ? 400 : 500, known ? "Invalid request" : "Internal error"));
     }
   },
 };

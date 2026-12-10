@@ -2,7 +2,7 @@
 
 <p align="center">
   <b>Your AI writes the code. You hit the tables.</b><br>
-  <a href="README.fr.md">Français</a> · <a href="docs/GUIDE.md">Full guide</a> · <a href="#-insert-coin">Play now</a>
+  <a href="docs/GUIDE.md">Full guide</a> &nbsp;|&nbsp; <a href="#-insert-coin">Play now</a>
 </p>
 
 ---
@@ -26,7 +26,7 @@ Then Friday comes, and the leaderboard tells everyone who prompted the hardest.
 Higher ranks boost every gain, up to **+50 %**. A daily cap keeps things fair:
 a script spamming fake events never beats an honest heavy user.
 
-Your balance sits in your Claude Code status line: `🎰 12 450 Habitué`
+Your balance sits in your Claude Code status line: `🎰 12,450 Regular`
 
 ## 🎰 The tables
 
@@ -118,6 +118,6 @@ Found a security issue? Report it privately, see [SECURITY.md](SECURITY.md).
 ---
 
 <p align="center">
-  <a href="LICENSE">MIT</a> · made by <a href="https://linktr.ee/melvinpetit">Melvin PETIT</a><br>
+  <a href="LICENSE">MIT</a> &nbsp;|&nbsp; made by <a href="https://linktr.ee/melvinpetit">Melvin PETIT</a><br>
   <sub>Not a gambling service. If real-money gambling is a problem for you, <a href="https://www.gamblingtherapy.org">help exists</a>.</sub>
 </p>

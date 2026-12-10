@@ -198,7 +198,7 @@ class Maison(unittest.TestCase):
 
     def test_rangs(self):
         fresh(wagered_total=25_000)
-        self.assertEqual(W.rank_of(state())["name"], "Initié")
+        self.assertEqual(W.rank_of(state())["name"], "Insider")
 
 
 if __name__ == "__main__":
@@ -280,7 +280,7 @@ class Recompenses(unittest.TestCase):
     def test_nouveau_rang_offre_un_coffre_noir(self):
         fresh(balance=10_000, wagered_total=4_990)
         call(S.play_slots, {"bet": 20})
-        self.assertEqual(W.rank_of(state())["name"], "Habitué")
+        self.assertEqual(W.rank_of(state())["name"], "Regular")
         self.assertEqual(state()["free_chests"]["noir"], 1)
 
 

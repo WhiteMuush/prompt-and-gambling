@@ -1,11 +1,11 @@
-# Prompt & Gambling
+# Prompt & Gambling, full guide
 
 
-Casino dans le navigateur, alimenté en jetons par tes sessions de code avec une IA (Claude Code ou OpenCode). Les jetons sont fictifs : aucun argent réel n'entre ni ne sort.
+A casino in your browser, fed with tokens by your coding sessions with an AI (Claude Code or OpenCode). Tokens are fake: no real money ever goes in or out.
 
-Adresse : http://127.0.0.1:7777 (un onglet s'ouvre directement avec `#roulette`, `#mines`, `#maison`…)
+Address: http://127.0.0.1:7777 (a tab opens directly with `#roulette`, `#mines`, `#maison`…)
 
-## Installation avec Podman
+## Install with Podman
 
 ```sh
 git clone https://github.com/WhiteMuush/prompt-and-gambling.git
@@ -13,127 +13,127 @@ cd prompt-and-gambling
 ./install.sh
 ```
 
-Le script :
+The script:
 
-1. construit l'image (Python 3.13 slim, aucune dépendance externe) ;
-2. crée un service utilisateur Quadlet qui lance le conteneur à chaque session, sur `127.0.0.1:7777` seulement ;
-3. range le portefeuille dans `~/.local/share/prompt-and-gambling`, qui reste à toi sur l'hôte ;
-4. ajoute les hooks et la barre d'état dans `~/.claude/settings.json` sans toucher au reste.
+1. builds the image (Python 3.13 slim, no external dependency);
+2. creates a Quadlet user service that starts the container with each session, on `127.0.0.1:7777` only;
+3. keeps the wallet in `~/.local/share/prompt-and-gambling`, which stays yours on the host;
+4. adds the hooks and the status line to `~/.claude/settings.json` without touching the rest.
 
-Le conteneur tourne sans privilèges : système de fichiers en lecture seule, aucune capacité, 128 Mo de mémoire.
+The container runs without privileges: read-only filesystem, no capabilities, 128 MB of memory.
 
-Options : `CASINO_PORT=8080 ./install.sh` pour un autre port, `./install.sh --uninstall` pour tout retirer (le portefeuille est gardé). Pour mettre à jour : `git pull && ./install.sh`.
+Options: `CASINO_PORT=8080 ./install.sh` for another port, `./install.sh --uninstall` to remove everything (the wallet is kept). To update: `git pull && ./install.sh`.
 
-Prérequis : Podman, systemd et Python 3 sur l'hôte (les hooks Claude Code tournent hors du conteneur).
+Requirements: Podman, systemd and Python 3 on the host (the Claude Code hooks run outside the container).
 
-## Jeux
+## Games
 
-| Jeu | Règles | Retour au joueur |
+| Game | Rules | Return to player |
 |---|---|---|
-| Machine | 3 rouleaux, jackpot progressif sur ✻✻✻ (2 % de chaque mise payante), mode Auto | environ 95,7 % hors jackpot |
-| Roulette | européenne, un seul zéro, pleins, chances simples, douzaines | 97,3 % |
-| Blackjack | 6 jeux, croupier reste sur 17, blackjack payé 3 pour 2, doubler, séparer une paire, assurance si As | environ 99 % |
-| Vidéo poker | Jacks or Better 9/6 : on garde des cartes (clic ou touches 1 à 5), on tire une fois | environ 99,5 % avec la stratégie optimale |
-| Mines | grille 5×5, de 1 à 24 mines, encaisser quand on veut | 97 % |
-| Crash | le multiplicateur monte jusqu'à un point tiré d'avance, encaissement auto possible | 97 % |
+| Slots | 3 reels, progressive jackpot on ✻✻✻ (2% of every paid bet), Auto mode | about 95.7% without the jackpot |
+| Roulette | European, single zero, straight numbers, even chances, dozens | 97.3% |
+| Blackjack | 6 decks, dealer stands on 17, blackjack pays 3 to 2, double, split a pair, insurance on an Ace | about 99% |
+| Video poker | Jacks or Better 9/6: hold cards (click or keys 1 to 5), draw once | about 99.5% with optimal strategy |
+| Mines | 5×5 grid, 1 to 24 mines, cash out whenever you want | 97% |
+| Crash | the multiplier climbs to a point drawn in advance, auto cash out available | 97% |
 
-Tous les tirages se font sur le serveur, jamais dans le navigateur.
+Every draw happens on the server, never in the browser.
 
-## Gagner des jetons avec Claude Code
+## Earning tokens with your AI
 
-Les hooks `Stop` et `PostToolUse` de `~/.claude/settings.json` lancent `earn.py` :
+The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:
 
-- +25 par réponse terminée, +5 par outil utilisé ;
-- bonus du jour de 200 à 1 000 selon le rang ;
-- bonus de rang sur ces gains (jusqu'à +50 %), doublés avec le boost Claude ×2.
+- +25 per finished reply, +5 per tool used;
+- daily bonus from 200 to 1,000 depending on your rank;
+- rank bonus on these earnings (up to +50%), doubled with the Claude ×2 boost.
 
-La barre d'état de Claude Code affiche le solde (`statusline.py`).
+Online, AI earnings are capped at 6,000 tokens a day. The Claude Code status line shows your balance (`statusline.py`).
 
-## La Maison
+## The House
 
-- Rangs selon le total misé : Visiteur, Habitué (5 000), Initié (25 000), Mécène (100 000), Légende (500 000). Chaque nouveau rang offre un Coffre noir.
-- Boutique : tours offerts, porte-bonheur, assurance roulette, Claude ×2.
-- Coffres : un Coffre de la Maison offert chaque jour, chances affichées par rareté.
-- Missions du jour : 4 tirées chaque matin, un coffre offert si toutes sont réclamées.
-- Thèmes et dos de cartes : ne changent que les couleurs.
+- Ranks by total amount bet: Visitor, Regular (5,000), Insider (25,000), Patron (100,000), Legend (500,000). Each new rank gives a Black chest.
+- Shop: free spins, lucky charm, roulette insurance, Claude ×2.
+- Chests: one free House chest every day, odds shown by rarity.
+- Daily missions: 4 drawn every morning, a free chest when all are claimed.
+- Themes and card backs: they only change colors.
 
-## Clavier
+## Keyboard
 
-Espace lance ou distribue. Au blackjack : T tirer, R rester, D doubler, S séparer. Échap ferme un coffre.
+Space spins or deals. At blackjack: H hit, S stand, D double, P split. Escape closes a chest.
 
-## Fichiers
+## Files
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `server.py` | serveur HTTP (bibliothèque standard Python), règles des jeux, boutique |
-| `wallet.py` | portefeuille partagé sous verrou, rangs, missions |
-| `earn.py` | hook Claude Code |
-| `statusline.py` | barre d'état Claude Code |
-| `static/` | page, styles, logique d'affichage, son synthétisé |
-| `data/wallet.json` | le portefeuille ; un fichier abîmé est gardé en `wallet.corrompu-*.json` |
+| `server.py` | HTTP server (Python standard library), game rules, shop |
+| `wallet.py` | shared wallet under lock, ranks, missions |
+| `earn.py` | Claude Code hook |
+| `statusline.py` | Claude Code status line |
+| `static/` | page, styles, display logic, synthesized sound |
+| `data/wallet.json` | the wallet; a damaged file is kept as `wallet.corrupt-*.json` |
 
-## Commandes
+## Commands
 
 ```sh
-systemctl --user restart prompt-and-gambling     # redémarrer
-journalctl --user -u prompt-and-gambling -f      # suivre les journaux
-python3 -m unittest discover tests         # lancer les tests (portefeuille jetable)
+systemctl --user restart prompt-and-gambling     # restart
+journalctl --user -u prompt-and-gambling -f      # follow the logs
+python3 -m unittest discover tests               # run the tests (throwaway wallet)
 ```
 
-Pour tester sans toucher au vrai solde :
+To test without touching your real balance:
 
 ```sh
 CASINO_DATA=/tmp/casino-test CASINO_PORT=7778 python3 server.py
 ```
 
-## Version en ligne, entre collègues
+## Online version, with your colleagues
 
-Le dossier `online/` contient le même casino hébergé sur Cloudflare Workers, avec un classement partagé en direct. La page est la même que la version locale ; elle détecte seule qu'elle tourne en ligne.
+The `online/` folder holds the same casino hosted on Cloudflare Workers, with a shared live leaderboard. The page is the same as the local version; it detects by itself that it runs online.
 
-### Ce qui protège le casino
+### What protects the casino
 
-- **Entrée sur invitation** : chaque lien ne sert qu'une fois et expire au bout de 7 jours. Le code voyage après le `#` de l'adresse, donc il n'apparaît dans aucun journal de serveur.
-- **Comptes** : pseudo et mot de passe (8 caractères minimum), choisis à l'inscription. Le mot de passe est haché (PBKDF2) ; 5 erreurs d'affilée bloquent le compte 15 minutes.
-- **Session** : un cookie `__Host-` protégé (`HttpOnly`, `Secure`, `SameSite=Strict`), valable 30 jours.
-- **Aucun secret stocké en clair** : invitations, sessions et jetons ne sont gardés que sous forme d'empreinte SHA-256.
-- **Hasard et soldes côté serveur uniquement** : un Durable Object par joueur traite ses actions une par une, donc deux onglets ne peuvent pas dépenser deux fois la même mise. Chaque mouvement de jetons est inscrit dans un journal.
-- **Protections web** : contrôle d'origine sur chaque action, politique de sécurité du contenu stricte, aucune ressource externe (polices hébergées sur le site), limite de requêtes par joueur.
-- **Gains d'IA** : chaque événement a un identifiant unique (les doublons sont ignorés) et un plafond de 400 événements par heure limite la triche.
+- **Invite only**: each link works once and expires after 7 days. The code travels after the `#` of the address, so it never shows up in any server log.
+- **Accounts**: nickname and password (8 characters minimum), chosen at sign-up. The password is hashed (PBKDF2); 5 failures in a row lock the account for 15 minutes.
+- **Session**: a protected `__Host-` cookie (`HttpOnly`, `Secure`, `SameSite=Strict`), valid 30 days.
+- **No secret stored in clear**: invites, sessions and tokens are only kept as SHA-256 hashes.
+- **Randomness and balances on the server only**: one Durable Object per player handles its actions one at a time, so two tabs can never spend the same bet twice. Every token movement is written to a log.
+- **Web protections**: origin check on every action, strict content security policy, no external resource (fonts hosted on the site), per-player rate limit.
+- **AI earnings**: each event has a unique id (duplicates are ignored), a cap of 400 events per hour and 6,000 tokens per day limits cheating.
 
-### Ce qui est partagé
+### What is shared
 
-- Le hook n'envoie que le type d'événement : réponse terminée ou outil utilisé. Jamais les messages, le code, les fichiers ni le nom des projets.
-- Les autres joueurs voient le pseudo, le solde, le rang et les gros gains (5 000 jetons nets ou plus). Rien d'autre.
-- Chaque joueur peut supprimer son compte depuis Maison, Compte : tout est effacé.
+- The hook only sends the event type: reply finished or tool used. Never your messages, code, files or project names.
+- Other players see your nickname, balance, rank and big wins (5,000 net tokens or more). Nothing else.
+- Every player can delete their account from House, Account: everything is erased.
 
-### Brancher son IA
+### Plugging in your AI
 
-Claude Code et OpenCode sont pris en charge. Dans Maison, Compte, le bouton « Brancher mon IA » donne une commande à coller dans un terminal (valable 15 minutes, une seule fois). Rien d'autre à copier. Le script `hook.py` branche les hooks de Claude Code et installe le plugin OpenCode (`~/.config/opencode/plugins/prompt-and-gambling.js`). `python3 ~/.config/prompt-and-gambling/hook.py remove` débranche tout.
+Claude Code and OpenCode are supported. In House, Account, the "Plug in my AI" button gives a command to paste into a terminal (valid 15 minutes, single use). Nothing else to copy. The `hook.py` script connects the Claude Code hooks and installs the OpenCode plugin (`~/.config/opencode/plugins/prompt-and-gambling.js`). `python3 ~/.config/prompt-and-gambling/hook.py remove` disconnects everything.
 
-### Déployer et administrer
+### Deploy and administer
 
 ```sh
 cd online
 npm install
-npx wrangler login                      # une fois
-npx wrangler secret put ADMIN_TOKEN     # secret d'administration, à garder aussi dans ~/.config/prompt-and-gambling/admin.json
+npx wrangler login                      # once
+npx wrangler secret put ADMIN_TOKEN     # admin secret, also keep it in ~/.config/prompt-and-gambling/admin.json
 npx wrangler deploy
 ```
 
-`~/.config/prompt-and-gambling/admin.json` contient `{"url": "https://...workers.dev", "token": "..."}` (droits 600). Ensuite :
+`~/.config/prompt-and-gambling/admin.json` holds `{"url": "https://...workers.dev", "token": "..."}` (mode 600). Then:
 
 ```sh
-node scripts/admin.mjs invite-admin "Toi" # ton invitation : tu pourras ensuite inviter depuis Maison, Compte
-node scripts/admin.mjs invite "Prénom"   # lien d'invitation à usage unique
-node scripts/admin.mjs players           # joueurs et état de leur branchement
-node scripts/admin.mjs password <id>     # mot de passe oublié : en donne un provisoire
-node scripts/admin.mjs revoke <id>       # coupe tous les accès d'un joueur
+node scripts/admin.mjs invite-admin "You"  # your invite: you can then invite from House, Account
+node scripts/admin.mjs invite "Name"       # single-use invite link
+node scripts/admin.mjs players             # players and whether their AI is connected
+node scripts/admin.mjs password <id>       # forgotten password: gives a temporary one
+node scripts/admin.mjs revoke <id>         # cuts all access for a player
 ```
 
 ### Tests
 
 ```sh
-npm test                                 # moteur des jeux (52 tests)
-npx wrangler dev --port 8788 &           # serveur local, avec ADMIN_TOKEN dans .dev.vars
-node test/e2e.mjs                        # 17 vérifications de bout en bout, sécurité comprise
+npm test                                 # game engine (53 tests)
+npx wrangler dev --port 8788 &           # local server, with ADMIN_TOKEN in .dev.vars
+node test/e2e.mjs                        # 20 end-to-end checks, security included
 ```

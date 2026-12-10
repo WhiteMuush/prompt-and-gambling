@@ -33,27 +33,27 @@ export const JACKPOT_SEED = 5000;
 
 // nom, seuil misé, bonus sur les gains Claude (%), bonus du jour
 export const RANKS = [
-  ["Visiteur", 0, 0, 200],
-  ["Habitué", 5_000, 10, 300],
-  ["Initié", 25_000, 20, 450],
-  ["Mécène", 100_000, 35, 700],
-  ["Légende", 500_000, 50, 1000],
+  ["Visitor", 0, 0, 200],
+  ["Regular", 5_000, 10, 300],
+  ["Insider", 25_000, 20, 450],
+  ["Patron", 100_000, 35, 700],
+  ["Legend", 500_000, 50, 1000],
 ];
 
 export const MISSION_POOL = {
-  spins20: ["Lance 20 fois la machine", 20, "slots_spin", 400],
-  slotwin5: ["Gagne 5 fois à la machine", 5, "slots_win", 500],
-  roul10: ["Joue 10 tours de roulette", 10, "roulette_spin", 400],
-  plein: ["Touche un numéro plein à la roulette", 1, "roulette_straight", 1500],
-  bj5: ["Gagne 5 mains de blackjack", 5, "bj_win", 600],
-  bjnat: ["Obtiens un blackjack naturel", 1, "bj_natural", 800],
-  wager5k: ["Mise 5 000 jetons au total", 5000, "wager", 700],
-  claude30: ["Termine 30 réponses avec ton IA", 30, "claude_stop", 600],
-  chest1: ["Ouvre un coffre", 1, "chest_open", 300],
-  double: ["Double et gagne au blackjack", 1, "bj_double_win", 700],
-  minescash: ["Encaisse un gain aux Mines", 1, "mines_cash", 500],
-  crash2: ["Encaisse à ×2 ou plus au Crash", 1, "crash_x2", 600],
-  poker: ["Fais une quinte ou mieux au poker", 1, "poker_big", 900],
+  spins20: ["Spin the slots 20 times", 20, "slots_spin", 400],
+  slotwin5: ["Win 5 times on the slots", 5, "slots_win", 500],
+  roul10: ["Play 10 roulette spins", 10, "roulette_spin", 400],
+  plein: ["Hit a straight number at roulette", 1, "roulette_straight", 1500],
+  bj5: ["Win 5 blackjack hands", 5, "bj_win", 600],
+  bjnat: ["Get a natural blackjack", 1, "bj_natural", 800],
+  wager5k: ["Bet 5,000 tokens in total", 5000, "wager", 700],
+  claude30: ["Finish 30 replies with your AI", 30, "claude_stop", 600],
+  chest1: ["Open a chest", 1, "chest_open", 300],
+  double: ["Double down and win at blackjack", 1, "bj_double_win", 700],
+  minescash: ["Cash out a win at Mines", 1, "mines_cash", 500],
+  crash2: ["Cash out at ×2 or more in Crash", 1, "crash_x2", 600],
+  poker: ["Make a straight or better at poker", 1, "poker_big", 900],
 };
 
 export function defaultWallet() {
@@ -100,7 +100,7 @@ export function addHistory(w, game, bet, payout, detail) {
   if (rankOf(w).index > before) {
     // chaque nouveau rang offre un Coffre noir
     w.free_chests.noir = (w.free_chests.noir || 0) + 1;
-    addEvent(w, 0, `Rang ${rankOf(w).name}`, "rank");
+    addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
   }
   if (bet) missionEvent(w, "wager", bet);
   w.won_total += payout;
@@ -143,14 +143,14 @@ export function missionEvent(w, event, amount = 1) {
 }
 
 export function stake(w, amount) {
-  if (!isInt(amount) || amount <= 0) throw new BetError("Mise invalide");
-  if (amount > w.balance) throw new BetError("Solde insuffisant");
+  if (!isInt(amount) || amount <= 0) throw new BetError("Invalid bet");
+  if (amount > w.balance) throw new BetError("Not enough tokens");
   w.balance -= amount;
 }
 
 /* ================= Gains Claude Code ================= */
 
-export const REWARDS = { Stop: [25, "Réponse terminée"], PostToolUse: [5, "Outil utilisé"] };
+export const REWARDS = { Stop: [25, "Reply finished"], PostToolUse: [5, "Tool used"] };
 // une très grosse journée d'IA rapporte environ 6 000 : au-delà, rien. Un script qui simule des événements
 // ne gagne donc jamais plus qu'un vrai gros utilisateur.
 export const AI_DAILY_CAP = 6000;
@@ -164,14 +164,14 @@ export function earn(w, event) {
     w.balance += rank.daily;
     w.earned_total += rank.daily;
     gained += rank.daily;
-    addEvent(w, rank.daily, `Bonus du jour, ${rank.name}`);
+    addEvent(w, rank.daily, `Daily bonus, ${rank.name}`);
   }
   if (REWARDS[event]) {
     let [amount, label] = REWARDS[event];
     amount = floor(amount * (100 + rank.claude_bonus) / 100);
     if (w.boosts.claude_x2_until > deps.now()) {
       amount *= 2;
-      label += ", doublé";
+      label += ", doubled";
     }
     if (w.ai_day !== day) {
       w.ai_day = day;
@@ -193,16 +193,16 @@ export function earn(w, event) {
 
 const SYMBOLS = { cherry: 30, lemon: 25, bell: 18, star: 12, diamond: 8, seven: 5, spark: 2 };
 const TRIPLE = { cherry: 5, lemon: 8, bell: 15, star: 30, diamond: 60, seven: 150, spark: 777 };
-const NAMES_FR = { cherry: "cœurs", lemon: "trèfles", bell: "piques", star: "étoiles", diamond: "carreaux",
-  seven: "sept", spark: "étincelles" };
+const NAMES = { cherry: "hearts", lemon: "clubs", bell: "spades", star: "stars", diamond: "diamonds",
+  seven: "sevens", spark: "sparks" };
 export const FREE_SPIN_BET = 25;
 
 export function slotPay([a, b, c]) {
   const r = [a, b, c], count = s => r.filter(x => x === s).length;
   if (a === b && b === c) return [TRIPLE[a], `Triple ${a}`];
-  if (count("spark") === 2) return [25, "Deux étincelles"];
-  if (count("cherry") === 2) return [2, "Deux cœurs"];
-  if (a === b) return [1, "Paire, mise rendue"];
+  if (count("spark") === 2) return [25, "Two sparks"];
+  if (count("cherry") === 2) return [2, "Two hearts"];
+  if (a === b) return [1, "Pair, bet returned"];
   return [0, ""];
 }
 
@@ -222,7 +222,7 @@ export function playSlots(w, body) {
   const names = Object.keys(SYMBOLS), weights = Object.values(SYMBOLS);
   const reels = [0, 1, 2].map(() => rng.weighted(names, weights));
   let [mult, label] = slotPay(reels);
-  if (label.startsWith("Triple")) label = `Triple ${NAMES_FR[reels[0]]}`;
+  if (label.startsWith("Triple")) label = `Triple ${NAMES[reels[0]]}`;
   let payout = bet * mult, jackpot = 0;
   if (reels.every(r => r === "spark") && !free) {
     jackpot = w.jackpot;
@@ -235,7 +235,7 @@ export function playSlots(w, body) {
     b.lucky -= 1;
     payout *= 2;
     lucky = true;
-    label += ", doublé par le porte-bonheur";
+    label += ", doubled by the lucky charm";
   }
   const cnt = s => reels.filter(x => x === s).length;
   const near = !payout && (cnt("spark") === 2 || cnt("seven") === 2);
@@ -259,20 +259,20 @@ export function rouletteWin(kind, value, n) {
     dozen: [floor((n - 1) / 12) + 1 === value, 3],
     column: [((n - 1) % 3) + 1 === value, 3],
   };
-  if (!Object.hasOwn(table, kind)) throw new BetError("Type de pari inconnu");
+  if (!Object.hasOwn(table, kind)) throw new BetError("Unknown bet type");
   if (n === 0) return [false, 0];
   return table[kind];
 }
 
 export function playRoulette(w, body) {
   const bets = body.bets;
-  if (!Array.isArray(bets) || !bets.length || bets.length > 60) throw new BetError("Aucun pari");
+  if (!Array.isArray(bets) || !bets.length || bets.length > 60) throw new BetError("No bet");
   let total = 0;
   for (const b of bets) {
-    if (!b || typeof b !== "object") throw new BetError("Pari invalide");
-    if (!isInt(b.amount) || b.amount <= 0) throw new BetError("Mise invalide");
-    if (b.type === "number" && !(isInt(b.value) && b.value >= 0 && b.value <= 36)) throw new BetError("Numéro invalide");
-    if ((b.type === "dozen" || b.type === "column") && ![1, 2, 3].includes(b.value)) throw new BetError("Valeur invalide");
+    if (!b || typeof b !== "object") throw new BetError("Invalid bet");
+    if (!isInt(b.amount) || b.amount <= 0) throw new BetError("Invalid bet");
+    if (b.type === "number" && !(isInt(b.value) && b.value >= 0 && b.value <= 36)) throw new BetError("Invalid number");
+    if ((b.type === "dozen" || b.type === "column") && ![1, 2, 3].includes(b.value)) throw new BetError("Invalid value");
     rouletteWin(b.type, b.value, 1);
     total += b.amount;
   }
@@ -376,7 +376,7 @@ export function playBlackjack(w, body) {
   let h = w.bj_hand || null;
   if (action === "state") return h ? bjView(h) : { idle: true };
   if (action === "deal") {
-    if (h) throw new BetError("Une main est déjà en cours");
+    if (h) throw new BetError("A hand is already in play");
     stake(w, body.bet);
     const shoe = deps.newShoe().slice(0, 40);
     const player = [shoe.pop(), shoe.pop()];
@@ -392,8 +392,8 @@ export function playBlackjack(w, body) {
     if (pbj || dbj) return bjFinish(w, h, pbj && dbj ? "push" : pbj ? "blackjack" : "lose");
     return bjView(h);
   }
-  if (!h) throw new BetError("Aucune main en cours");
-  if ((action === "insure" || action === "decline") && !h.offer) throw new BetError("Pas d'assurance proposée");
+  if (!h) throw new BetError("No hand in play");
+  if ((action === "insure" || action === "decline") && !h.offer) throw new BetError("No insurance offered");
   if (h.offer) {
     if (action === "insure") {
       const ins = floor(h.hands[0].bet / 2);
@@ -419,7 +419,7 @@ export function playBlackjack(w, body) {
     return bjNext(w, h);
   }
   if (action === "double") {
-    if (hand.cards.length !== 2) throw new BetError("Doubler seulement sur deux cartes");
+    if (hand.cards.length !== 2) throw new BetError("Double only on two cards");
     stake(w, hand.bet);
     hand.bet *= 2;
     hand.doubled = true;
@@ -428,13 +428,13 @@ export function playBlackjack(w, body) {
     return bjNext(w, h);
   }
   if (action === "split") {
-    if (!canSplit(h)) throw new BetError("Séparer seulement une paire");
+    if (!canSplit(h)) throw new BetError("Split only a pair");
     stake(w, hand.bet);
     const [a, b] = hand.cards, aces = a[0] === "A";
     h.hands = [a, b].map(c => ({ cards: [c, h.shoe.pop()], bet: hand.bet, doubled: false, done: aces }));
     return bjNext(w, h);
   }
-  throw new BetError("Action inconnue");
+  throw new BetError("Unknown action");
 }
 
 /* ================= Mines (5×5, avantage 3 %) ================= */
@@ -456,7 +456,7 @@ function minesView(g, extra = {}) {
 
 function minesEnd(w, g, payout, extra = {}) {
   w.balance += payout;
-  addHistory(w, "mines", g.bet, payout, `${g.revealed.length} cases, ${g.mines.length} mines`);
+  addHistory(w, "mines", g.bet, payout, `${g.revealed.length} tiles, ${g.mines.length} mines`);
   if (payout > g.bet) missionEvent(w, "mines_cash");
   w.mines_game = null;
   return minesView(g, { done: true, payout, mines: g.mines, ...extra });
@@ -466,27 +466,27 @@ export function playMines(w, body) {
   const action = body.action, g = w.mines_game || null;
   if (action === "state") return g ? minesView(g) : { idle: true };
   if (action === "start") {
-    if (g) throw new BetError("Une partie est déjà en cours");
+    if (g) throw new BetError("A game is already in play");
     const n = body.mines;
-    if (!isInt(n) || n < 1 || n > 24) throw new BetError("Entre 1 et 24 mines");
+    if (!isInt(n) || n < 1 || n > 24) throw new BetError("Between 1 and 24 mines");
     stake(w, body.bet);
     const ng = { bet: body.bet, mines: rng.sample(MINES_CELLS, n).sort((a, b) => a - b), revealed: [] };
     w.mines_game = ng;
     return minesView(ng);
   }
-  if (!g) throw new BetError("Aucune partie en cours");
+  if (!g) throw new BetError("No game in play");
   const mult = () => floor(g.bet * minesMult(g.revealed.length, g.mines.length));
   if (action === "reveal") {
     const i = body.index;
-    if (!isInt(i) || i < 0 || i >= MINES_CELLS) throw new BetError("Case invalide");
-    if (g.revealed.includes(i)) throw new BetError("Case déjà retournée");
+    if (!isInt(i) || i < 0 || i >= MINES_CELLS) throw new BetError("Invalid tile");
+    if (g.revealed.includes(i)) throw new BetError("Tile already revealed");
     if (g.mines.includes(i)) return minesEnd(w, g, 0, { safe: false, hit: i });
     g.revealed.push(i);
     if (g.revealed.length === MINES_CELLS - g.mines.length) return minesEnd(w, g, mult(), { safe: true });
     return minesView(g, { safe: true });
   }
   if (action === "cashout") return minesEnd(w, g, mult());
-  throw new BetError("Action inconnue");
+  throw new BetError("Unknown action");
 }
 
 /* ================= Crash (avantage 3 %) ================= */
@@ -515,10 +515,10 @@ function crashResolve(w, g) {
 export function playCrash(w, body) {
   const action = body.action, g = w.crash_game || null;
   if (action === "start") {
-    if (g) throw new BetError("Une partie est déjà en cours");
+    if (g) throw new BetError("A game is already in play");
     const auto = body.auto ?? null;
     if (auto !== null && (typeof auto !== "number" || !Number.isFinite(auto) || auto < 1.01 || auto > 1000)) {
-      throw new BetError("Encaissement automatique entre ×1,01 et ×1000");
+      throw new BetError("Auto cash out between ×1.01 and ×1000");
     }
     stake(w, body.bet);
     w.crash_game = { bet: body.bet, crash: crashPoint(rng.random()), t0: deps.now(), auto };
@@ -526,7 +526,7 @@ export function playCrash(w, body) {
   }
   if (!g) {
     if (action === "state") return { idle: true };
-    throw new BetError("Aucune partie en cours");
+    throw new BetError("No game in play");
   }
   const ended = crashResolve(w, g);
   if (ended) return ended;
@@ -536,14 +536,14 @@ export function playCrash(w, body) {
     const m = crashMult(elapsed);
     return crashEnd(w, g, floor(g.bet * m), m);
   }
-  throw new BetError("Action inconnue");
+  throw new BetError("Unknown action");
 }
 
 /* ================= Vidéo poker, Jacks or Better 9/6 ================= */
 
 export const POKER_PAY = { royal: 800, straight_flush: 50, four: 25, full: 9, flush: 6, straight: 4, three: 3, two_pair: 2, jacks: 1 };
-const POKER_NAMES = { royal: "Quinte flush royale", straight_flush: "Quinte flush", four: "Carré", full: "Full",
-  flush: "Couleur", straight: "Quinte", three: "Brelan", two_pair: "Deux paires", jacks: "Valets ou mieux" };
+const POKER_NAMES = { royal: "Royal flush", straight_flush: "Straight flush", four: "Four of a kind", full: "Full house",
+  flush: "Flush", straight: "Straight", three: "Three of a kind", two_pair: "Two pair", jacks: "Jacks or better" };
 const POKER_VALUES = { J: 11, Q: 12, K: 13, A: 14 };
 
 export function pokerRank(cards) {
@@ -574,29 +574,29 @@ export function playPoker(w, body) {
   const action = body.action, g = w.poker_game || null;
   if (action === "state") return g ? pokerView(g) : { idle: true };
   if (action === "deal") {
-    if (g) throw new BetError("Une main est déjà en cours");
+    if (g) throw new BetError("A hand is already in play");
     stake(w, body.bet);
     const d = deps.pokerDeck();
     const ng = { bet: body.bet, cards: [d.pop(), d.pop(), d.pop(), d.pop(), d.pop()], deck: d.slice(-5) };
     w.poker_game = ng;
     return pokerView(ng);
   }
-  if (!g) throw new BetError("Aucune main en cours");
+  if (!g) throw new BetError("No hand in play");
   if (action === "draw") {
     const hold = body.hold;
     if (!Array.isArray(hold) || new Set(hold).size !== hold.length || hold.some(i => !isInt(i) || i < 0 || i >= 5)) {
-      throw new BetError("Cartes gardées invalides");
+      throw new BetError("Invalid held cards");
     }
     g.cards = g.cards.map((c, i) => (hold.includes(i) ? c : g.deck.pop()));
     const [key, name] = pokerRank(g.cards);
     const payout = g.bet * (POKER_PAY[key] || 0);
     w.balance += payout;
-    addHistory(w, "poker", g.bet, payout, name || "rien");
+    addHistory(w, "poker", g.bet, payout, name || "nothing");
     if (["full", "four", "straight_flush", "royal", "flush", "straight"].includes(key)) missionEvent(w, "poker_big");
     w.poker_game = null;
     return pokerView(g, { done: true, payout });
   }
-  throw new BetError("Action inconnue");
+  throw new BetError("Unknown action");
 }
 
 export const GAMES = { slots: playSlots, roulette: playRoulette, blackjack: playBlackjack, mines: playMines,
@@ -605,43 +605,43 @@ export const GAMES = { slots: playSlots, roulette: playRoulette, blackjack: play
 /* ================= La Maison ================= */
 
 export const CATALOG = [
-  { id: "free10", cat: "boost", name: "Dix tours offerts", desc: "Dix tours de machine à 25 jetons, sans rien miser.", price: 600, rank: 0 },
-  { id: "lucky", cat: "boost", name: "Porte-bonheur", desc: "Ton prochain vrai gain à la machine est doublé.", price: 900, rank: 0 },
-  { id: "insurance", cat: "boost", name: "Assurance", desc: "Ta prochaine roulette perdue te rend la moitié de la mise.", price: 700, rank: 0 },
-  { id: "claude2", cat: "boost", name: "Claude ×2", desc: "Tes gains Claude Code doublent pendant une heure.", price: 1500, rank: 1 },
-  { id: "theme:papier", cat: "theme", name: "Papier", desc: "Le beige de la Maison.", price: 0, rank: 0 },
-  { id: "theme:nuit", cat: "theme", name: "Nuit", desc: "Les lumières baissent.", price: 3000, rank: 0 },
-  { id: "theme:tapis", cat: "theme", name: "Tapis", desc: "Le vert des tables privées.", price: 8000, rank: 1 },
-  { id: "theme:bordeaux", cat: "theme", name: "Salon", desc: "Le salon bordeaux des initiés.", price: 20000, rank: 2 },
-  { id: "theme:or", cat: "theme", name: "Or", desc: "Seulement dans les coffres.", price: null, rank: 0 },
-  { id: "back:bordeaux", cat: "back", name: "Bordeaux", desc: "Le dos maison.", price: 0, rank: 0 },
-  { id: "back:noir", cat: "back", name: "Noir", desc: "Sobre, presque menaçant.", price: 1500, rank: 0 },
-  { id: "back:rayures", cat: "back", name: "Rayures", desc: "Rayures rouges de croupier.", price: 2500, rank: 0 },
-  { id: "back:etoile", cat: "back", name: "Étincelle", desc: "L'étincelle du jackpot au dos de chaque carte.", price: 5000, rank: 2 },
-  { id: "back:or", cat: "back", name: "Or", desc: "Introuvable en boutique. Seulement dans les coffres.", price: null, rank: 0 },
+  { id: "free10", cat: "boost", name: "Ten free spins", desc: "Ten 25-token spins on the slots, on the house.", price: 600, rank: 0 },
+  { id: "lucky", cat: "boost", name: "Lucky charm", desc: "Your next real slots win is doubled.", price: 900, rank: 0 },
+  { id: "insurance", cat: "boost", name: "Insurance", desc: "Your next lost roulette spin gives back half the bet.", price: 700, rank: 0 },
+  { id: "claude2", cat: "boost", name: "Claude ×2", desc: "Your AI earnings double for one hour.", price: 1500, rank: 1 },
+  { id: "theme:papier", cat: "theme", name: "Paper", desc: "The House beige.", price: 0, rank: 0 },
+  { id: "theme:nuit", cat: "theme", name: "Night", desc: "The lights go down.", price: 3000, rank: 0 },
+  { id: "theme:tapis", cat: "theme", name: "Felt", desc: "The green of the private tables.", price: 8000, rank: 1 },
+  { id: "theme:bordeaux", cat: "theme", name: "Lounge", desc: "The insiders' burgundy lounge.", price: 20000, rank: 2 },
+  { id: "theme:or", cat: "theme", name: "Gold", desc: "Only in chests.", price: null, rank: 0 },
+  { id: "back:bordeaux", cat: "back", name: "Burgundy", desc: "The house back.", price: 0, rank: 0 },
+  { id: "back:noir", cat: "back", name: "Black", desc: "Sober, almost threatening.", price: 1500, rank: 0 },
+  { id: "back:rayures", cat: "back", name: "Stripes", desc: "Red dealer stripes.", price: 2500, rank: 0 },
+  { id: "back:etoile", cat: "back", name: "Spark", desc: "The jackpot spark on the back of every card.", price: 5000, rank: 2 },
+  { id: "back:or", cat: "back", name: "Gold", desc: "Not in the shop. Only in chests.", price: null, rank: 0 },
 ];
 const ITEMS = Object.fromEntries(CATALOG.map(i => [i.id, i]));
 const EXCLUSIVES = ["theme:or", "back:or"];
 
 export const CHESTS = {
-  maison: { name: "Coffre de la Maison", price: 1200, rank: 0, table: [
-    [30, "tokens", 400, "commun"], [24, "tokens", 1000, "commun"], [10, "tokens", 2500, "rare"],
-    [16, "free10", 1, "rare"], [10, "lucky", 1, "rare"], [6, "insurance", 1, "commun"],
-    [3, "cosmetic", 1, "épique"], [1, "exclusive", 1, "légendaire"]] },
-  noir: { name: "Coffre noir", price: 6000, rank: 2, table: [
-    [30, "tokens", 2000, "commun"], [25, "tokens", 5000, "rare"], [8, "tokens", 15000, "épique"],
-    [12, "claude2", 1, "rare"], [10, "free10", 3, "rare"], [10, "cosmetic", 1, "épique"],
-    [5, "exclusive", 1, "légendaire"]] },
+  maison: { name: "House chest", price: 1200, rank: 0, table: [
+    [30, "tokens", 400, "common"], [24, "tokens", 1000, "common"], [10, "tokens", 2500, "rare"],
+    [16, "free10", 1, "rare"], [10, "lucky", 1, "rare"], [6, "insurance", 1, "common"],
+    [3, "cosmetic", 1, "epic"], [1, "exclusive", 1, "legendary"]] },
+  noir: { name: "Black chest", price: 6000, rank: 2, table: [
+    [30, "tokens", 2000, "common"], [25, "tokens", 5000, "rare"], [8, "tokens", 15000, "epic"],
+    [12, "claude2", 1, "rare"], [10, "free10", 3, "rare"], [10, "cosmetic", 1, "epic"],
+    [5, "exclusive", 1, "legendary"]] },
 };
 
-const fmt = n => n.toLocaleString("fr-FR").replace(/\s/g, " ");
+const fmt = n => n.toLocaleString("en-US");
 
 function rewardLabel(kind, value, item = null) {
-  if (kind === "tokens") return `${fmt(value)} jetons`;
-  if (kind === "exclusive" && !item) return "Exclusivité Or";
-  if (kind === "cosmetic" && !item) return "Objet de collection";
-  if ((kind === "cosmetic" || kind === "exclusive") && item) return `${item.cat === "theme" ? "Thème" : "Dos"} ${item.name}`;
-  const names = { free10: "Dix tours offerts", lucky: "Porte-bonheur", insurance: "Assurance", claude2: "Claude ×2" };
+  if (kind === "tokens") return `${fmt(value)} tokens`;
+  if (kind === "exclusive" && !item) return "Gold exclusive";
+  if (kind === "cosmetic" && !item) return "Collectible";
+  if ((kind === "cosmetic" || kind === "exclusive") && item) return `${item.cat === "theme" ? "Theme" : "Card back"} ${item.name}`;
+  const names = { free10: "Ten free spins", lucky: "Lucky charm", insurance: "Insurance", claude2: "Claude ×2" };
   return names[kind] + (value > 1 ? ` ×${value}` : "");
 }
 
@@ -656,21 +656,21 @@ function grant(w, kind, value) {
 
 function shopBuy(w, body) {
   const item = ITEMS[body.id];
-  if (!item || item.price === null || !Object.hasOwn(ITEMS, body.id)) throw new BetError("Objet introuvable");
-  if (rankOf(w).index < item.rank) throw new BetError(`Rang ${RANKS[item.rank][0]} requis`);
-  if (item.cat !== "boost" && w.owned.includes(item.id)) throw new BetError("Déjà dans ta collection");
+  if (!item || item.price === null || !Object.hasOwn(ITEMS, body.id)) throw new BetError("Item not found");
+  if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
+  if (item.cat !== "boost" && w.owned.includes(item.id)) throw new BetError("Already in your collection");
   if (item.price > 0) stake(w, item.price);
   if (item.cat === "boost") grant(w, item.id, 1);
   else {
     w.owned.push(item.id);
     w.equipped[item.cat] = item.id.split(":")[1];
   }
-  addEvent(w, -item.price, `Achat, ${item.name}`, "shop");
+  addEvent(w, -item.price, `Purchase, ${item.name}`, "shop");
   return { ok: true, item: item.id };
 }
 
 function shopEquip(w, body) {
-  if (typeof body.id !== "string" || !w.owned.includes(body.id)) throw new BetError("Objet non possédé");
+  if (typeof body.id !== "string" || !w.owned.includes(body.id)) throw new BetError("Item not owned");
   const [cat, name] = body.id.split(":");
   w.equipped[cat] = name;
   return { ok: true };
@@ -678,12 +678,12 @@ function shopEquip(w, body) {
 
 function shopChest(w, body) {
   const kind = body.chest;
-  if (!Object.hasOwn(CHESTS, kind)) throw new BetError("Coffre inconnu");
+  if (!Object.hasOwn(CHESTS, kind)) throw new BetError("Unknown chest");
   const chest = CHESTS[kind];
   let paid = 0;
   if ((w.free_chests[kind] || 0) > 0) w.free_chests[kind] -= 1;
   else {
-    if (rankOf(w).index < chest.rank) throw new BetError(`Rang ${RANKS[chest.rank][0]} requis`);
+    if (rankOf(w).index < chest.rank) throw new BetError(`Rank ${RANKS[chest.rank][0]} required`);
     stake(w, chest.price);
     paid = chest.price;
   }
@@ -716,15 +716,15 @@ function missionsClaim(w, body) {
   ensureMissions(w);
   const ms = w.missions;
   if (body.id === "bonus") {
-    if (ms.bonus_claimed || !ms.list.every(m => m.claimed)) throw new BetError("Bonus indisponible");
+    if (ms.bonus_claimed || !ms.list.every(m => m.claimed)) throw new BetError("Bonus unavailable");
     ms.bonus_claimed = true;
     w.free_chests.maison += 1;
     return { ok: true };
   }
   const m = ms.list.find(x => x.id === body.id);
-  if (!m) throw new BetError("Mission inconnue");
+  if (!m) throw new BetError("Unknown mission");
   const [label, target, , reward] = MISSION_POOL[m.id];
-  if (m.claimed || m.progress < target) throw new BetError("Mission pas terminée");
+  if (m.claimed || m.progress < target) throw new BetError("Mission not finished");
   m.claimed = true;
   w.balance += reward;
   addEvent(w, reward, `Mission, ${label}`, "mission");
@@ -754,7 +754,7 @@ export function publicWallet(w, since = 0) {
   };
 }
 
-const RARITIES = ["commun", "rare", "épique", "légendaire"];
+const RARITIES = ["common", "rare", "epic", "legendary"];
 
 export function publicShop() {
   const odds = table => {
@@ -774,7 +774,7 @@ export function handle(w, route, body) {
   const fn = route.startsWith("play/") ? Object.hasOwn(GAMES, route.slice(5)) && GAMES[route.slice(5)]
     : Object.hasOwn(ACTIONS, route) && ACTIONS[route];
   if (!fn) return null;
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new BetError("Requête invalide");
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new BetError("Invalid request");
   const result = fn(w, body);
   result.balance = w.balance;
   return result;

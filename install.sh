@@ -15,21 +15,21 @@ readonly QUADLET="$QUADLET_DIR/prompt-and-gambling.container"
 readonly SETTINGS="$HOME/.claude/settings.json"
 
 log() { printf '\033[1m%s\033[0m\n' "$*"; }
-die() { printf 'Erreur : %s\n' "$*" >&2; exit 1; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 
 check_requirements() {
-    command -v podman >/dev/null || die "podman est introuvable"
-    command -v python3 >/dev/null || die "python3 est introuvable (il sert aux hooks Claude Code)"
-    command -v systemctl >/dev/null || die "systemd est requis pour le démarrage automatique"
+    command -v podman >/dev/null || die "podman not found"
+    command -v python3 >/dev/null || die "python3 not found (needed for the Claude Code hooks)"
+    command -v systemctl >/dev/null || die "systemd is required for autostart"
 }
 
 build_image() {
-    log "Construction de l'image"
+    log "Building the image"
     podman build --format docker --pull=missing -t "$IMAGE" -f "$REPO_DIR/Containerfile" "$REPO_DIR"
 }
 
 write_quadlet() {
-    log "Service utilisateur $QUADLET"
+    log "User service $QUADLET"
     mkdir -p "$DATA_DIR" "$QUADLET_DIR"
     cat >"$QUADLET" <<UNIT
 [Unit]
@@ -93,13 +93,13 @@ PY
 }
 
 uninstall() {
-    log "Désinstallation"
+    log "Uninstalling"
     systemctl --user stop prompt-and-gambling.service 2>/dev/null || true
     rm -f "$QUADLET"
     systemctl --user daemon-reload
     edit_settings uninstall
     podman rmi "$IMAGE" 2>/dev/null || true
-    log "Retiré. Le portefeuille reste dans $DATA_DIR"
+    log "Removed. The wallet stays in $DATA_DIR"
 }
 
 wait_ready() {
@@ -110,7 +110,7 @@ wait_ready() {
         fi
         sleep 0.5
     done
-    die "le casino ne répond pas, voir : journalctl --user -u prompt-and-gambling"
+    die "the casino does not answer, see: journalctl --user -u prompt-and-gambling"
 }
 
 main() {
@@ -123,7 +123,7 @@ main() {
     write_quadlet
     edit_settings install
     wait_ready
-    log "Casino prêt sur http://127.0.0.1:$PORT"
+    log "Casino ready on http://127.0.0.1:$PORT"
 }
 
 main "$@"

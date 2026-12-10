@@ -7,8 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 REWARDS = {
-    "Stop": (25, "Réponse terminée"),
-    "PostToolUse": (5, "Outil utilisé"),
+    "Stop": (25, "Reply finished"),
+    "PostToolUse": (5, "Tool used"),
 }
 
 def main():
@@ -25,11 +25,11 @@ def main():
             w["last_daily"] = today
             w["balance"] += rank["daily"]
             w["earned_total"] += rank["daily"]
-            add_event(w, rank["daily"], f"Bonus du jour · {rank['name']}")
+            add_event(w, rank["daily"], f"Daily bonus, {rank['name']}")
         if event in REWARDS:
             amount, label = REWARDS[event]
             if event == "PostToolUse" and payload.get("tool_name"):
-                label = f"Outil {payload['tool_name'].split('__')[-1]}"
+                label = f"Tool {payload['tool_name'].split('__')[-1]}"
             amount = amount * (100 + rank["claude_bonus"]) // 100
             if w["boosts"].get("claude_x2_until", 0) > time.time():
                 amount *= 2

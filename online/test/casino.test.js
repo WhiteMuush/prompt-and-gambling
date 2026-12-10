@@ -347,7 +347,7 @@ describe("maison", () => {
   test("nouveau rang offre un coffre noir", () => {
     fresh({ balance: 10000, wagered_total: 4990 });
     call("play/slots", { bet: 20 });
-    assert.equal(C.rankOf(w).name, "Habitué");
+    assert.equal(C.rankOf(w).name, "Regular");
     assert.equal(w.free_chests.noir, 1);
   });
   test("route inconnue ou corps invalide", () => {

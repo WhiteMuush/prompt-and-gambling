@@ -388,7 +388,7 @@ function renderBets(changed) {
   $$(".cell", board).forEach(c => {
     $(".stack", c)?.remove();
     const v = bets[c.dataset.key];
-    if (v) c.insertAdjacentHTML("beforeend", `<span class="stack${c.dataset.key === changed ? " pop" : ""}" aria-label="mise ${v}">${v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "k" : v}</span>`);
+    if (v) c.insertAdjacentHTML("beforeend", `<span class="stack${c.dataset.key === changed ? " pop" : ""}" aria-label="bet ${v}">${v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "k" : v}</span>`);
   });
   $("#roulette-total").textContent = fmt(Object.values(bets).reduce((a, b) => a + b, 0));
 }
@@ -1140,10 +1140,10 @@ document.addEventListener("keydown", e => {
   if (game === "poker" && /^[1-5]$/.test(e.key)) press(`.pslot[data-i="${+e.key - 1}"]`);
   if (game === "blackjack") {
     const k = e.key.toLowerCase();
-    if (k === "t") press("#bj-hit");
-    if (k === "r") press("#bj-stand");
+    if (k === "h") press("#bj-hit");
+    if (k === "s") press("#bj-stand");
     if (k === "d") press("#bj-double");
-    if (k === "s") press("#bj-split");
+    if (k === "p") press("#bj-split");
   }
 });
 

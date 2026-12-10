@@ -6,7 +6,7 @@ function u32() {
 
 // entier uniforme dans [0, n), par rejet pour éviter le biais du modulo
 function int(n) {
-  if (!Number.isInteger(n) || n <= 0 || n > 2 ** 32) throw new RangeError("borne invalide");
+  if (!Number.isInteger(n) || n <= 0 || n > 2 ** 32) throw new RangeError("invalid bound");
   const limit = 2 ** 32 - (2 ** 32 % n);
   let x;
   do x = u32(); while (x >= limit);

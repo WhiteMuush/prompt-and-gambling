@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Relie Claude Code et OpenCode au casino en ligne.
+"""Connects Claude Code and OpenCode to the online casino.
 
     curl -fsSL <casino>/hook.py | python3 - setup <code>
-                             s'installe, branche Claude Code et OpenCode s'ils sont présents
-    python3 hook.py status   affiche ton solde (utilisé par la barre d'état)
-    python3 hook.py remove   débranche tout et efface le jeton
+                             installs itself, connects Claude Code and OpenCode if present
+    python3 hook.py status   shows your balance (used by the status line)
+    python3 hook.py remove   disconnects everything and deletes the token
 
-Seul le type d'événement part vers le casino ("réponse terminée" ou "outil utilisé").
-Jamais tes messages, ton code, tes fichiers ni le nom de tes projets.
+Only the event type goes to the casino ("reply finished" or "tool used").
+Never your messages, your code, your files or your project names.
 """
 import json
 import os
@@ -84,7 +84,7 @@ def send(event):
 def status():
     try:
         c = json.loads(CACHE.read_text())
-        solde = f"{c['balance']:,}".replace(",", " ")
+        solde = f"{c['balance']:,}"
         print(f"🎰 \033[1m{solde}\033[0m \033[2m{c['rank']}\033[0m")
     except Exception:
         print("🎰")
@@ -116,7 +116,7 @@ def setup(code):
     try:
         me = post({"code": code}, path="setup", timeout=10)
     except Exception as e:
-        sys.exit(f"Installation refusée : {e}")
+        sys.exit(f"Setup refused: {e}")
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
     # le script se copie à demeure : c'est cette copie que Claude Code appellera
     SCRIPT.write_bytes(fetch(f"{URL}/hook.py"))
@@ -136,9 +136,9 @@ def setup(code):
         OPENCODE_PLUGIN.write_bytes(fetch(f"{URL}/opencode-casino.js"))
         done.append("OpenCode")
     if not done:
-        sys.exit("Ni Claude Code ni OpenCode trouvé sur cette machine.")
-    print(f"C'est bon {me['pseudo']}, ton IA est branchée sur {' et '.join(done)}.")
-    print("Redémarre-la, et chaque réponse te rapportera des jetons.")
+        sys.exit("Neither Claude Code nor OpenCode found on this machine.")
+    print(f"All set {me['pseudo']}, your AI is connected to {' and '.join(done)}.")
+    print("Restart it, and every reply will earn you tokens.")
 
 
 def remove():
@@ -146,7 +146,7 @@ def remove():
         edit_settings(False)
     for f in (CONFIG, CACHE, OPENCODE_PLUGIN):
         f.unlink(missing_ok=True)
-    print("Débranché. Supprime aussi ce fichier si tu veux : " + str(SCRIPT))
+    print("Disconnected. You can also delete this file: " + str(SCRIPT))
 
 
 if __name__ == "__main__":
@@ -155,7 +155,7 @@ if __name__ == "__main__":
         send(sys.argv[2])
     elif cmd == "setup":
         if len(sys.argv) < 3:
-            sys.exit("Il manque le code : copie la commande complète depuis Maison, Compte.")
+            sys.exit("The code is missing: copy the full command from House, Account.")
         setup(sys.argv[2])
     else:
         {"status": status, "remove": remove}.get(cmd, hook)()

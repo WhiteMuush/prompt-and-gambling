@@ -37,9 +37,9 @@ export class Registry extends DurableObject {
   // l'invitation est consommée dans la même opération que la création du joueur : un seul usage possible
   join(inviteHash, pseudo, pass, playerId, sessionHash) {
     const inv = this.sql.exec("SELECT * FROM invites WHERE hash = ?", inviteHash).toArray()[0];
-    if (!inv || inv.used_by || inv.expires < now()) return { error: "Invitation invalide, expirée ou déjà utilisée" };
+    if (!inv || inv.used_by || inv.expires < now()) return { error: "Invite invalid, expired or already used" };
     if (this.sql.exec("SELECT 1 FROM players WHERE pseudo = ?", pseudo).toArray().length) {
-      return { error: "Ce pseudo est déjà pris" };
+      return { error: "This nickname is already taken" };
     }
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("INSERT INTO players (id, pseudo, created, admin, pass) VALUES (?, ?, ?, ?, ?)", playerId, pseudo, now(), inv.admin, pass);

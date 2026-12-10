@@ -74,7 +74,7 @@ export class Player extends DurableObject {
   }
 
   act(route, body) {
-    if (this.limited()) return { status: 429, body: { error: "Trop de requêtes, ralentis un peu" } };
+    if (this.limited()) return { status: 429, body: { error: "Too many requests, slow down a little" } };
     const w = this.load(), before = w.balance, rankBefore = C.rankOf(w).index;
     let result;
     try {
@@ -83,7 +83,7 @@ export class Player extends DurableObject {
       if (e instanceof C.BetError) return { status: 400, body: { error: e.message } };
       throw e;
     }
-    if (!result) return { status: 404, body: { error: "Action inconnue" } };
+    if (!result) return { status: 404, body: { error: "Unknown action" } };
     this.save(w, route, before);
     const net = (result.payout ?? 0) - (result.bet ?? result.total ?? 0);
     const highlight = net >= BIG_WIN ? { game: route.replace(/^play\//, ""), amount: net } : null;

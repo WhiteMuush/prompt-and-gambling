@@ -25,9 +25,9 @@ class BetError(Exception):
 
 def stake(w, amount):
     if not isinstance(amount, int) or isinstance(amount, bool) or amount <= 0:
-        raise BetError("Mise invalide")
+        raise BetError("Invalid bet")
     if amount > w["balance"]:
-        raise BetError("Solde insuffisant")
+        raise BetError("Not enough tokens")
     w["balance"] -= amount
 
 # ---------- Machine à sous (RTP calculé ≈ 95,7 %) ----------
@@ -39,16 +39,16 @@ def slot_pay(r):
     if a == b == c:
         return TRIPLE[a], f"Triple {a}"
     if r.count("spark") == 2:
-        return 25, "Deux étincelles"
+        return 25, "Two sparks"
     if r.count("cherry") == 2:
-        return 2, "Deux cœurs"
+        return 2, "Two hearts"
     if a == b:
-        return 1, "Paire, mise rendue"
+        return 1, "Pair, bet returned"
     return 0, ""
 
 FREE_SPIN_BET = 25
-NAMES_FR = {"cherry": "cœurs", "lemon": "trèfles", "bell": "piques", "star": "étoiles",
-            "diamond": "carreaux", "seven": "sept", "spark": "étincelles"}
+NAMES = {"cherry": "hearts", "lemon": "clubs", "bell": "spades", "star": "stars",
+            "diamond": "diamonds", "seven": "sevens", "spark": "sparks"}
 
 def play_slots(w, body):
     b = w["boosts"]
@@ -65,7 +65,7 @@ def play_slots(w, body):
     reels = rng.choices(names, weights=weights, k=3)
     mult, label = slot_pay(reels)
     if label.startswith("Triple"):
-        label = f"Triple {NAMES_FR[reels[0]]}"
+        label = f"Triple {NAMES[reels[0]]}"
     payout = bet * mult
     jackpot = 0
     if reels == ["spark"] * 3 and not free:
@@ -78,7 +78,7 @@ def play_slots(w, body):
         b["lucky"] -= 1
         payout *= 2
         lucky = True
-        label += ", doublé par le porte-bonheur"
+        label += ", doubled by the lucky charm"
     near = not payout and (reels.count("spark") == 2 or reels.count("seven") == 2 or reels[:2] in (["spark"] * 2, ["seven"] * 2))
     w["balance"] += payout
     add_history(w, "slots", 0 if free else bet, payout, " ".join(reels))
@@ -104,22 +104,22 @@ def roulette_win(kind, value, n):
         "column": ((n - 1) % 3 + 1 == value, 3),
     }
     if kind not in table:
-        raise BetError("Type de pari inconnu")
+        raise BetError("Unknown bet type")
     return table[kind]
 
 def play_roulette(w, body):
     bets = body.get("bets")
     if not isinstance(bets, list) or not bets or len(bets) > 60:
-        raise BetError("Aucun pari")
+        raise BetError("No bet")
     total = 0
     for b in bets:
         a = b.get("amount")
         if not isinstance(a, int) or a <= 0:
-            raise BetError("Mise invalide")
+            raise BetError("Invalid bet")
         if b.get("type") == "number" and b.get("value") not in range(37):
-            raise BetError("Numéro invalide")
+            raise BetError("Invalid number")
         if b.get("type") in ("dozen", "column") and b.get("value") not in (1, 2, 3):
-            raise BetError("Valeur invalide")
+            raise BetError("Invalid value")
         roulette_win(b.get("type"), b.get("value"), 1)
         total += a
     stake(w, total)
@@ -242,7 +242,7 @@ def play_blackjack(w, body):
         return bj_view(h) if h else {"idle": True}
     if action == "deal":
         if h:
-            raise BetError("Une main est déjà en cours")
+            raise BetError("A hand is already in play")
         bet = body.get("bet")
         stake(w, bet)
         shoe = new_shoe()[:40]
@@ -259,9 +259,9 @@ def play_blackjack(w, body):
             return bj_finish(w, h, "push" if pbj and dbj else ("blackjack" if pbj else "lose"))
         return bj_view(h)
     if not h:
-        raise BetError("Aucune main en cours")
+        raise BetError("No hand in play")
     if action in ("insure", "decline") and not h.get("offer"):
-        raise BetError("Pas d'assurance proposée")
+        raise BetError("No insurance offered")
     if h.get("offer"):
         h["offer"] = False
         if action == "insure":
@@ -284,7 +284,7 @@ def play_blackjack(w, body):
         return bj_next(w, h)
     if action == "double":
         if len(hand["cards"]) != 2:
-            raise BetError("Doubler seulement sur deux cartes")
+            raise BetError("Double only on two cards")
         stake(w, hand["bet"])
         hand["bet"] *= 2
         hand["doubled"] = True
@@ -293,14 +293,14 @@ def play_blackjack(w, body):
         return bj_next(w, h)
     if action == "split":
         if not can_split(h):
-            raise BetError("Séparer seulement une paire")
+            raise BetError("Split only a pair")
         stake(w, hand["bet"])
         a, b = hand["cards"]
         aces = a[0] == "A"
         h["hands"] = [{"cards": [c, h["shoe"].pop()], "bet": hand["bet"], "doubled": False, "done": aces}
                       for c in (a, b)]
         return bj_next(w, h)
-    raise BetError("Action inconnue")
+    raise BetError("Unknown action")
 
 # ---------- Mines (grille 5×5, avantage de la Maison 3 %) ----------
 MINES_CELLS = 25
@@ -321,7 +321,7 @@ def mines_view(g, **extra):
 
 def mines_end(w, g, payout, **extra):
     w["balance"] += payout
-    add_history(w, "mines", g["bet"], payout, f"{len(g['revealed'])} cases, {len(g['mines'])} mines")
+    add_history(w, "mines", g["bet"], payout, f"{len(g['revealed'])} tiles, {len(g['mines'])} mines")
     if payout > g["bet"]:
         mission_event(w, "mines_cash")
     w["mines_game"] = None
@@ -334,23 +334,23 @@ def play_mines(w, body):
         return mines_view(g) if g else {"idle": True}
     if action == "start":
         if g:
-            raise BetError("Une partie est déjà en cours")
+            raise BetError("A game is already in play")
         n = body.get("mines")
         if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 24:
-            raise BetError("Entre 1 et 24 mines")
+            raise BetError("Between 1 and 24 mines")
         bet = body.get("bet")
         stake(w, bet)
         g = {"bet": bet, "mines": sorted(rng.sample(range(MINES_CELLS), n)), "revealed": []}
         w["mines_game"] = g
         return mines_view(g)
     if not g:
-        raise BetError("Aucune partie en cours")
+        raise BetError("No game in play")
     if action == "reveal":
         i = body.get("index")
         if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < MINES_CELLS:
-            raise BetError("Case invalide")
+            raise BetError("Invalid tile")
         if i in g["revealed"]:
-            raise BetError("Case déjà retournée")
+            raise BetError("Tile already revealed")
         if i in g["mines"]:
             return mines_end(w, g, 0, safe=False, hit=i)
         g["revealed"].append(i)
@@ -359,7 +359,7 @@ def play_mines(w, body):
         return mines_view(g, safe=True)
     if action == "cashout":
         return mines_end(w, g, int(g["bet"] * mines_mult(len(g["revealed"]), len(g["mines"]))))
-    raise BetError("Action inconnue")
+    raise BetError("Unknown action")
 
 # ---------- Crash (le multiplicateur grimpe jusqu'à un point tiré d'avance, avantage 3 %) ----------
 CRASH_SPEED = 0.12      # ×2 vers 5,8 s, ×10 vers 19 s
@@ -396,10 +396,10 @@ def play_crash(w, body):
     g = w.get("crash_game")
     if action == "start":
         if g:
-            raise BetError("Une partie est déjà en cours")
+            raise BetError("A game is already in play")
         auto = body.get("auto")
         if auto is not None and (isinstance(auto, bool) or not isinstance(auto, (int, float)) or not 1.01 <= auto <= 1000):
-            raise BetError("Encaissement automatique entre ×1,01 et ×1000")
+            raise BetError("Auto cash out between ×1.01 and ×1000")
         bet = body.get("bet")
         stake(w, bet)
         g = {"bet": bet, "crash": crash_point(rng.random()), "t0": now(), "auto": auto}
@@ -408,7 +408,7 @@ def play_crash(w, body):
     if not g:
         if action == "state":
             return {"idle": True}
-        raise BetError("Aucune partie en cours")
+        raise BetError("No game in play")
     ended = crash_resolve(w, g)
     if ended:
         return ended
@@ -418,14 +418,14 @@ def play_crash(w, body):
     if action == "cashout":
         m = crash_mult(elapsed)
         return crash_end(w, g, int(g["bet"] * m), m)
-    raise BetError("Action inconnue")
+    raise BetError("Unknown action")
 
 # ---------- Vidéo poker, Jacks or Better 9/6 (retour environ 99,5 %) ----------
 POKER_PAY = {"royal": 800, "straight_flush": 50, "four": 25, "full": 9, "flush": 6,
              "straight": 4, "three": 3, "two_pair": 2, "jacks": 1}
-POKER_NAMES = {"royal": "Quinte flush royale", "straight_flush": "Quinte flush", "four": "Carré",
-               "full": "Full", "flush": "Couleur", "straight": "Quinte", "three": "Brelan",
-               "two_pair": "Deux paires", "jacks": "Valets ou mieux"}
+POKER_NAMES = {"royal": "Royal flush", "straight_flush": "Straight flush", "four": "Four of a kind",
+               "full": "Full house", "flush": "Flush", "straight": "Straight", "three": "Three of a kind",
+               "two_pair": "Two pair", "jacks": "Jacks or better"}
 POKER_VALUES = {"J": 11, "Q": 12, "K": 13, "A": 14}
 
 def poker_deck():
@@ -470,7 +470,7 @@ def play_poker(w, body):
         return poker_view(g) if g else {"idle": True}
     if action == "deal":
         if g:
-            raise BetError("Une main est déjà en cours")
+            raise BetError("A hand is already in play")
         bet = body.get("bet")
         stake(w, bet)
         deck = poker_deck()
@@ -478,22 +478,22 @@ def play_poker(w, body):
         w["poker_game"] = g
         return poker_view(g)
     if not g:
-        raise BetError("Aucune main en cours")
+        raise BetError("No hand in play")
     if action == "draw":
         hold = body.get("hold")
         if (not isinstance(hold, list) or len(set(hold)) != len(hold)
                 or any(isinstance(i, bool) or not isinstance(i, int) or not 0 <= i < 5 for i in hold)):
-            raise BetError("Cartes gardées invalides")
+            raise BetError("Invalid held cards")
         g["cards"] = [c if i in hold else g["deck"].pop() for i, c in enumerate(g["cards"])]
         key, name = poker_rank(g["cards"])
         payout = g["bet"] * POKER_PAY.get(key, 0)
         w["balance"] += payout
-        add_history(w, "poker", g["bet"], payout, name or "rien")
+        add_history(w, "poker", g["bet"], payout, name or "nothing")
         if key in ("full", "four", "straight_flush", "royal", "flush", "straight"):
             mission_event(w, "poker_big")
         w["poker_game"] = None
         return poker_view(g, done=True, payout=payout)
-    raise BetError("Action inconnue")
+    raise BetError("Unknown action")
 
 GAMES = {"slots": play_slots, "roulette": play_roulette, "blackjack": play_blackjack, "mines": play_mines,
          "crash": play_crash, "poker": play_poker}
@@ -501,47 +501,47 @@ GAMES = {"slots": play_slots, "roulette": play_roulette, "blackjack": play_black
 # ---------- La Maison : boutique, coffres, missions ----------
 CATALOG = [
     # boosts
-    {"id": "free10", "cat": "boost", "name": "Dix tours offerts", "desc": "Dix tours de machine à 25 jetons, sans rien miser.", "price": 600, "rank": 0},
-    {"id": "lucky", "cat": "boost", "name": "Porte-bonheur", "desc": "Ton prochain vrai gain à la machine est doublé.", "price": 900, "rank": 0},
-    {"id": "insurance", "cat": "boost", "name": "Assurance", "desc": "Ta prochaine roulette perdue te rend la moitié de la mise.", "price": 700, "rank": 0},
-    {"id": "claude2", "cat": "boost", "name": "Claude ×2", "desc": "Tes gains Claude Code doublent pendant une heure.", "price": 1500, "rank": 1},
+    {"id": "free10", "cat": "boost", "name": "Ten free spins", "desc": "Ten 25-token spins on the slots, on the house.", "price": 600, "rank": 0},
+    {"id": "lucky", "cat": "boost", "name": "Lucky charm", "desc": "Your next real slots win is doubled.", "price": 900, "rank": 0},
+    {"id": "insurance", "cat": "boost", "name": "Insurance", "desc": "Your next lost roulette spin gives back half the bet.", "price": 700, "rank": 0},
+    {"id": "claude2", "cat": "boost", "name": "Claude ×2", "desc": "Your Claude Code earnings double for one hour.", "price": 1500, "rank": 1},
     # thèmes : ne changent que les couleurs
-    {"id": "theme:papier", "cat": "theme", "name": "Papier", "desc": "Le beige de la Maison.", "price": 0, "rank": 0},
-    {"id": "theme:nuit", "cat": "theme", "name": "Nuit", "desc": "Les lumières baissent.", "price": 3000, "rank": 0},
-    {"id": "theme:tapis", "cat": "theme", "name": "Tapis", "desc": "Le vert des tables privées.", "price": 8000, "rank": 1},
-    {"id": "theme:bordeaux", "cat": "theme", "name": "Salon", "desc": "Le salon bordeaux des initiés.", "price": 20000, "rank": 2},
-    {"id": "theme:or", "cat": "theme", "name": "Or", "desc": "Seulement dans les coffres.", "price": None, "rank": 0},
+    {"id": "theme:papier", "cat": "theme", "name": "Paper", "desc": "The House beige.", "price": 0, "rank": 0},
+    {"id": "theme:nuit", "cat": "theme", "name": "Night", "desc": "The lights go down.", "price": 3000, "rank": 0},
+    {"id": "theme:tapis", "cat": "theme", "name": "Felt", "desc": "The green of the private tables.", "price": 8000, "rank": 1},
+    {"id": "theme:bordeaux", "cat": "theme", "name": "Lounge", "desc": "The insiders' burgundy lounge.", "price": 20000, "rank": 2},
+    {"id": "theme:or", "cat": "theme", "name": "Gold", "desc": "Only in chests.", "price": None, "rank": 0},
     # dos de cartes
-    {"id": "back:bordeaux", "cat": "back", "name": "Bordeaux", "desc": "Le dos maison.", "price": 0, "rank": 0},
-    {"id": "back:noir", "cat": "back", "name": "Noir", "desc": "Sobre, presque menaçant.", "price": 1500, "rank": 0},
-    {"id": "back:rayures", "cat": "back", "name": "Rayures", "desc": "Rayures rouges de croupier.", "price": 2500, "rank": 0},
-    {"id": "back:etoile", "cat": "back", "name": "Étincelle", "desc": "L'étincelle du jackpot au dos de chaque carte.", "price": 5000, "rank": 2},
-    {"id": "back:or", "cat": "back", "name": "Or", "desc": "Introuvable en boutique. Seulement dans les coffres.", "price": None, "rank": 0},
+    {"id": "back:bordeaux", "cat": "back", "name": "Burgundy", "desc": "The house back.", "price": 0, "rank": 0},
+    {"id": "back:noir", "cat": "back", "name": "Black", "desc": "Sober, almost threatening.", "price": 1500, "rank": 0},
+    {"id": "back:rayures", "cat": "back", "name": "Stripes", "desc": "Red dealer stripes.", "price": 2500, "rank": 0},
+    {"id": "back:etoile", "cat": "back", "name": "Spark", "desc": "The jackpot spark on the back of every card.", "price": 5000, "rank": 2},
+    {"id": "back:or", "cat": "back", "name": "Gold", "desc": "Not in the shop. Only in chests.", "price": None, "rank": 0},
 ]
 ITEMS = {i["id"]: i for i in CATALOG}
 EXCLUSIVES = ["theme:or", "back:or"]
 
 CHESTS = {
-    "maison": {"name": "Coffre de la Maison", "price": 1200, "rank": 0, "table": [
-        (30, "tokens", 400, "commun"), (24, "tokens", 1000, "commun"), (10, "tokens", 2500, "rare"),
-        (16, "free10", 1, "rare"), (10, "lucky", 1, "rare"), (6, "insurance", 1, "commun"),
-        (3, "cosmetic", 1, "épique"), (1, "exclusive", 1, "légendaire")]},
-    "noir": {"name": "Coffre noir", "price": 6000, "rank": 2, "table": [
-        (30, "tokens", 2000, "commun"), (25, "tokens", 5000, "rare"), (8, "tokens", 15000, "épique"),
-        (12, "claude2", 1, "rare"), (10, "free10", 3, "rare"), (10, "cosmetic", 1, "épique"),
-        (5, "exclusive", 1, "légendaire")]},
+    "maison": {"name": "House chest", "price": 1200, "rank": 0, "table": [
+        (30, "tokens", 400, "common"), (24, "tokens", 1000, "common"), (10, "tokens", 2500, "rare"),
+        (16, "free10", 1, "rare"), (10, "lucky", 1, "rare"), (6, "insurance", 1, "common"),
+        (3, "cosmetic", 1, "epic"), (1, "exclusive", 1, "legendary")]},
+    "noir": {"name": "Black chest", "price": 6000, "rank": 2, "table": [
+        (30, "tokens", 2000, "common"), (25, "tokens", 5000, "rare"), (8, "tokens", 15000, "epic"),
+        (12, "claude2", 1, "rare"), (10, "free10", 3, "rare"), (10, "cosmetic", 1, "epic"),
+        (5, "exclusive", 1, "legendary")]},
 }
 
 def reward_label(kind, value, item=None):
     if kind == "tokens":
-        return f"{value:,} jetons".replace(",", " ")
+        return f"{value:,} tokens"
     if kind == "exclusive" and not item:
-        return "Exclusivité Or"
+        return "Gold exclusive"
     if kind == "cosmetic" and not item:
-        return "Objet de collection"
+        return "Collectible"
     if kind in ("cosmetic", "exclusive") and item:
-        return f"{'Thème' if item['cat'] == 'theme' else 'Dos'} {item['name']}"
-    names = {"free10": "Dix tours offerts", "lucky": "Porte-bonheur", "insurance": "Assurance", "claude2": "Claude ×2"}
+        return f"{'Theme' if item['cat'] == 'theme' else 'Card back'} {item['name']}"
+    names = {"free10": "Ten free spins", "lucky": "Lucky charm", "insurance": "Insurance", "claude2": "Claude ×2"}
     return names[kind] + (f" ×{value}" if value > 1 else "")
 
 def grant(w, kind, value):
@@ -560,24 +560,24 @@ def grant(w, kind, value):
 def shop_buy(w, body):
     item = ITEMS.get(body.get("id"))
     if not item or item["price"] is None:
-        raise BetError("Objet introuvable")
+        raise BetError("Item not found")
     if rank_of(w)["index"] < item["rank"]:
-        raise BetError(f"Rang {RANKS[item['rank']][0]} requis")
+        raise BetError(f"Rank {RANKS[item['rank']][0]} required")
     if item["cat"] != "boost" and item["id"] in w["owned"]:
-        raise BetError("Déjà dans ta collection")
+        raise BetError("Already in your collection")
     stake(w, item["price"])
     if item["cat"] == "boost":
         grant(w, item["id"], 1)
     else:
         w["owned"].append(item["id"])
         w["equipped"][item["cat"]] = item["id"].split(":")[1]
-    add_event(w, -item["price"], f"Achat · {item['name']}", "shop")
+    add_event(w, -item["price"], f"Purchase, {item['name']}", "shop")
     return {"ok": True, "item": item["id"]}
 
 def shop_equip(w, body):
     iid = body.get("id")
     if iid not in w["owned"]:
-        raise BetError("Objet non possédé")
+        raise BetError("Item not owned")
     cat, name = iid.split(":")
     w["equipped"][cat] = name
     return {"ok": True}
@@ -586,13 +586,13 @@ def shop_chest(w, body):
     kind = body.get("chest")
     chest = CHESTS.get(kind)
     if not chest:
-        raise BetError("Coffre inconnu")
+        raise BetError("Unknown chest")
     if w["free_chests"].get(kind, 0) > 0:
         w["free_chests"][kind] -= 1
         paid = 0
     else:
         if rank_of(w)["index"] < chest["rank"]:
-            raise BetError(f"Rang {RANKS[chest['rank']][0]} requis")
+            raise BetError(f"Rank {RANKS[chest['rank']][0]} required")
         stake(w, chest["price"])
         paid = chest["price"]
     table = chest["table"]
@@ -629,7 +629,7 @@ def missions_claim(w, body):
     ms = w["missions"]
     if body.get("id") == "bonus":
         if ms["bonus_claimed"] or not all(m["claimed"] for m in ms["list"]):
-            raise BetError("Bonus indisponible")
+            raise BetError("Bonus unavailable")
         ms["bonus_claimed"] = True
         w["free_chests"]["maison"] += 1
         return {"ok": True}
@@ -637,12 +637,12 @@ def missions_claim(w, body):
         if m["id"] == body.get("id"):
             label, target, _, reward = MISSION_POOL[m["id"]]
             if m["claimed"] or m["progress"] < target:
-                raise BetError("Mission pas terminée")
+                raise BetError("Mission not finished")
             m["claimed"] = True
             w["balance"] += reward
-            add_event(w, reward, f"Mission · {label}", "mission")
+            add_event(w, reward, f"Mission, {label}", "mission")
             return {"ok": True}
-    raise BetError("Mission inconnue")
+    raise BetError("Unknown mission")
 
 ACTIONS = {"shop/buy": shop_buy, "shop/equip": shop_equip, "shop/chest": shop_chest, "missions/claim": missions_claim}
 
@@ -663,7 +663,7 @@ def public_wallet(w, since=0):
         "now": int(time.time()),
     }
 
-RARITIES = ["commun", "rare", "épique", "légendaire"]
+RARITIES = ["common", "rare", "epic", "legendary"]
 
 def rarity_odds(table):
     total = sum(t[0] for t in table)
@@ -716,18 +716,18 @@ class Handler(SimpleHTTPRequestHandler):
         # refuse les requêtes d'autres sites (pages web qui viseraient 127.0.0.1)
         origin = self.headers.get("Origin")
         if origin and origin not in (f"http://127.0.0.1:{PUBLIC_PORT}", f"http://localhost:{PUBLIC_PORT}"):
-            return self.send_json({"error": "Origine refusée"}, 403)
+            return self.send_json({"error": "Origin refused"}, 403)
         try:
             length = int(self.headers.get("Content-Length", 0))
             body = json.loads(self.rfile.read(min(length, 65536)) or b"{}")
         except (ValueError, json.JSONDecodeError):
-            return self.send_json({"error": "Requête invalide"}, 400)
+            return self.send_json({"error": "Invalid request"}, 400)
         if not isinstance(body, dict):
-            return self.send_json({"error": "Requête invalide"}, 400)
+            return self.send_json({"error": "Invalid request"}, 400)
         route = self.path.removeprefix("/api/")
         handler = GAMES.get(route.removeprefix("play/")) if route.startswith("play/") else ACTIONS.get(route)
         if not handler:
-            return self.send_json({"error": "Action inconnue"}, 404)
+            return self.send_json({"error": "Unknown action"}, 404)
         try:
             with wallet() as w:
                 result = handler(w, body)
@@ -737,7 +737,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"error": str(e)}, 400)
 
 if __name__ == "__main__":
-    print(f"Prompt & Gambling sur http://{HOST}:{PORT}", flush=True)
+    print(f"Prompt & Gambling on http://{HOST}:{PORT}", flush=True)
     # en PID 1 dans un conteneur, SIGTERM est ignoré sans gestionnaire explicite
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

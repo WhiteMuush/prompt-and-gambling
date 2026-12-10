@@ -27,7 +27,7 @@ class Portefeuille(unittest.TestCase):
         W.WALLET.write_text("{pas du json")
         with W.wallet() as w:
             self.assertEqual(w["balance"], W.START_BALANCE)
-        saved = list(W.DATA.glob("wallet.corrompu-*.json"))
+        saved = list(W.DATA.glob("wallet.corrupt-*.json"))
         self.assertEqual(len(saved), 1)
         self.assertEqual(saved[0].read_text(), "{pas du json")
 

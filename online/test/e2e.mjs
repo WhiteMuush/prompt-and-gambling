@@ -110,7 +110,7 @@ await check("mises en rafale : jamais de solde négatif ni de double dépense", 
   const accepted = rs2.filter(r => r.status === 200).map(r => r.data);
   const paid = accepted.reduce((a, r) => a + r.payout, 0);
   assert.equal(w.balance, before - bet * accepted.length + paid);
-  assert.ok(rs2.filter(r => r.status !== 200).every(r => r.data.error === "Solde insuffisant"));
+  assert.ok(rs2.filter(r => r.status !== 200).every(r => r.data.error === "Not enough tokens"));
   const ledger = (await req("/api/ledger", { cookie: B.cookie })).data;
   assert.equal(ledger[0].balance, w.balance);
 });

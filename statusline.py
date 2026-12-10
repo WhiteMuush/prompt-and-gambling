@@ -1,4 +1,4 @@
-"""Barre d'état Claude Code : solde du casino, lu directement dans le portefeuille."""
+"""Claude Code status line: casino balance, read straight from the wallet."""
 import json
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ try:
     from wallet import WALLET, rank_of
     w = json.loads(WALLET.read_text())
     w.setdefault("wagered_total", 0)
-    solde = f"{w['balance']:,}".replace(",", " ")
+    solde = f"{w['balance']:,}"
     print(f"🎰 \033[1m{solde}\033[0m \033[2m{rank_of(w)['name']}\033[0m")
 except Exception:
     print("🎰")

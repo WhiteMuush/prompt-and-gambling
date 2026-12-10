@@ -14,27 +14,27 @@ JACKPOT_SEED = 5000
 
 # rangs de la Maison : seuil en jetons misés, bonus sur les gains Claude, bonus du jour
 RANKS = [
-    ("Visiteur", 0, 0, 200),
-    ("Habitué", 5_000, 10, 300),
-    ("Initié", 25_000, 20, 450),
-    ("Mécène", 100_000, 35, 700),
-    ("Légende", 500_000, 50, 1000),
+    ("Visitor", 0, 0, 200),
+    ("Regular", 5_000, 10, 300),
+    ("Insider", 25_000, 20, 450),
+    ("Patron", 100_000, 35, 700),
+    ("Legend", 500_000, 50, 1000),
 ]
 
 MISSION_POOL = {
-    "spins20": ("Lance 20 fois la machine", 20, "slots_spin", 400),
-    "slotwin5": ("Gagne 5 fois à la machine", 5, "slots_win", 500),
-    "roul10": ("Joue 10 tours de roulette", 10, "roulette_spin", 400),
-    "plein": ("Touche un numéro plein à la roulette", 1, "roulette_straight", 1500),
-    "bj5": ("Gagne 5 mains de blackjack", 5, "bj_win", 600),
-    "bjnat": ("Obtiens un blackjack naturel", 1, "bj_natural", 800),
-    "wager5k": ("Mise 5 000 jetons au total", 5000, "wager", 700),
-    "claude30": ("Termine 30 réponses avec Claude Code", 30, "claude_stop", 600),
-    "chest1": ("Ouvre un coffre", 1, "chest_open", 300),
-    "double": ("Double et gagne au blackjack", 1, "bj_double_win", 700),
-    "minescash": ("Encaisse un gain aux Mines", 1, "mines_cash", 500),
-    "crash2": ("Encaisse à ×2 ou plus au Crash", 1, "crash_x2", 600),
-    "poker": ("Fais une quinte ou mieux au poker", 1, "poker_big", 900),
+    "spins20": ("Spin the slots 20 times", 20, "slots_spin", 400),
+    "slotwin5": ("Win 5 times on the slots", 5, "slots_win", 500),
+    "roul10": ("Play 10 roulette spins", 10, "roulette_spin", 400),
+    "plein": ("Hit a straight number at roulette", 1, "roulette_straight", 1500),
+    "bj5": ("Win 5 blackjack hands", 5, "bj_win", 600),
+    "bjnat": ("Get a natural blackjack", 1, "bj_natural", 800),
+    "wager5k": ("Bet 5,000 tokens in total", 5000, "wager", 700),
+    "claude30": ("Finish 30 replies with Claude Code", 30, "claude_stop", 600),
+    "chest1": ("Open a chest", 1, "chest_open", 300),
+    "double": ("Double down and win at blackjack", 1, "bj_double_win", 700),
+    "minescash": ("Cash out a win at Mines", 1, "mines_cash", 500),
+    "crash2": ("Cash out at ×2 or more in Crash", 1, "crash_x2", 600),
+    "poker": ("Make a straight or better at poker", 1, "poker_big", 900),
 }
 
 def _default():
@@ -70,7 +70,7 @@ def wallet():
             w = _default()
         except json.JSONDecodeError:
             # on garde le fichier abîmé de côté plutôt que d'effacer le solde
-            (DATA / f"wallet.corrompu-{int(time.time())}.json").write_text(raw)
+            (DATA / f"wallet.corrupt-{int(time.time())}.json").write_text(raw)
             w, raw = _default(), None
         for k, v in _default().items():
             w.setdefault(k, v)
@@ -96,7 +96,7 @@ def add_history(w, game, bet, payout, detail):
     if rank_of(w)["index"] > before:
         # chaque nouveau rang offre un Coffre noir
         w["free_chests"]["noir"] = w["free_chests"].get("noir", 0) + 1
-        add_event(w, 0, f"Rang {rank_of(w)['name']}", "rank")
+        add_event(w, 0, f"Rank {rank_of(w)['name']}", "rank")
     if bet:
         mission_event(w, "wager", bet)
     w["won_total"] += payout

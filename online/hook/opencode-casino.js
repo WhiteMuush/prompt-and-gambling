@@ -1,6 +1,6 @@
-// Plugin OpenCode : chaque réponse terminée et chaque outil utilisé rapportent des jetons au casino.
-// Installé par « python3 ~/.config/prompt-and-gambling/hook.py setup », qui écrit aussi le jeton.
-// Seul le type d'événement est envoyé : jamais tes messages, ton code ni tes fichiers.
+// OpenCode plugin: every finished reply and every tool used earns tokens at the casino.
+// Installed by "python3 ~/.config/prompt-and-gambling/hook.py setup", which also writes the token.
+// Only the event type is sent: never your messages, your code or your files.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ const CACHE = join(homedir(), ".cache", "prompt-and-gambling", "online.json");
 function send(event) {
   let c;
   try { c = JSON.parse(readFileSync(CONFIG, "utf8")); } catch { return; }
-  // pas d'attente : OpenCode ne doit jamais être ralenti par le casino
+  // no waiting: the casino must never slow OpenCode down
   fetch(`${c.url}/api/earn`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "User-Agent": "prompt-and-gambling-opencode/1", Authorization: `Bearer ${c.token}` },
