@@ -27,7 +27,7 @@ Then Friday comes, and the leaderboard tells everyone who prompted the hardest.
 Higher ranks boost every gain, up to **+50 %**. A daily cap keeps things fair:
 a script spamming fake events never beats an honest heavy user.
 
-Your balance sits in your Claude Code status line: `🎰 12,450 Regular`
+Your balance sits in your Claude Code status line: `⚡ 12,450 Regular`
 
 ## 🎰 The tables
 

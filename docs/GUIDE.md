@@ -109,7 +109,7 @@ The `online/` folder holds the same casino hosted on Cloudflare Workers, with a 
 
 ### Plugging in your AI
 
-Claude Code and OpenCode are supported. In House, Account, the "Plug in my AI" button gives a command to paste into a terminal (valid 15 minutes, single use). Nothing else to copy. The `hook.py` script connects the Claude Code hooks and installs the OpenCode plugin (`~/.config/opencode/plugins/prompt-and-gambling.js`). `python3 ~/.config/prompt-and-gambling/hook.py remove` disconnects everything.
+Claude Code and OpenCode are supported. In House, Account, the "Plug in my AI" button gives a command to paste into a terminal (valid 15 minutes, single use). Nothing else to copy. The `hook.py` script connects the Claude Code hooks and installs the OpenCode plugin (`~/.config/opencode/plugins/prompt-points.js`). `python3 ~/.config/prompt-points/hook.py remove` disconnects everything.
 
 ### Deploy and administer
 

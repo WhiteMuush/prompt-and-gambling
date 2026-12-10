@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Connects Claude Code and OpenCode to Prompt & Gambling, a play-money game between colleagues.
-No real money is involved: chips are fictional, nothing can be bought or cashed out.
+"""Prompt Points: a team leaderboard of AI coding activity.
 
-    curl -fsSL <casino>/hook.py | python3 - setup <code>
+Each Claude Code hook sends one small event to the team server, and the server adds points:
+    reply finished (Stop)  +25 points
+    tool used (PostToolUse) +5 points
+Only the event type is sent. Never your messages, your code, your files or your project names.
+
+    curl -fsSL <server>/hook.py | python3 - setup <code>
                              installs itself, connects Claude Code and OpenCode if present
-    python3 hook.py status   shows your balance (used by the status line)
+    python3 hook.py status   shows your points (used by the status line)
     python3 hook.py remove   disconnects everything and deletes the token
-
-Only the event type goes to the casino ("reply finished" or "tool used").
-Never your messages, your code, your files or your project names.
 """
 import json
 import os
@@ -21,17 +22,21 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-URL = "__CASINO_URL__"
+URL = "__SERVER_URL__"
 HOME = Path.home()
-CONFIG = HOME / ".config" / "prompt-and-gambling" / "online.json"
-CACHE = HOME / ".cache" / "prompt-and-gambling" / "online.json"
+CONFIG = HOME / ".config" / "prompt-points" / "config.json"
+CACHE = HOME / ".cache" / "prompt-points" / "status.json"
 SETTINGS = HOME / ".claude" / "settings.json"
 OPENCODE = HOME / ".config" / "opencode"
-OPENCODE_PLUGIN = OPENCODE / "plugins" / "prompt-and-gambling.js"
+OPENCODE_PLUGIN = OPENCODE / "plugins" / "prompt-points.js"
 SCRIPT = CONFIG.parent / "hook.py"
-MARK = "prompt-and-gambling/hook.py"
 # Cloudflare blocks the default "Python-urllib" agent (error 1010): we introduce ourselves by name
-UA = {"User-Agent": "prompt-and-gambling-hook/1"}
+UA = {"User-Agent": "prompt-points-hook/1"}
+
+
+def ours(command):
+    """A hook or status line installed by this script, this version or an earlier one."""
+    return "/.config/prompt-" in command and "/hook.py" in command
 
 
 def fetch(url, timeout=10):
@@ -43,11 +48,12 @@ def config():
     return json.loads(CONFIG.read_text())
 
 
-def post(body, token=None, path="earn", timeout=4):
+def post(body, token=None, path="earn", timeout=4, url=None):
     headers = {"Content-Type": "application/json", **UA}
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    req = urllib.request.Request(f"{URL}/api/{path}", data=json.dumps(body).encode(), method="POST", headers=headers)
+    req = urllib.request.Request(f"{url or config()['url']}/api/{path}", data=json.dumps(body).encode(),
+                                 method="POST", headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read())
@@ -60,7 +66,7 @@ def post(body, token=None, path="earn", timeout=4):
 
 def remember(result):
     CACHE.parent.mkdir(parents=True, exist_ok=True)
-    CACHE.write_text(json.dumps({"balance": result.get("balance"), "rank": result.get("rank")}))
+    CACHE.write_text(json.dumps({"points": result.get("balance"), "rank": result.get("rank")}))
 
 
 def hook():
@@ -85,10 +91,9 @@ def send(event):
 def status():
     try:
         c = json.loads(CACHE.read_text())
-        balance = f"{c['balance']:,}"
-        print(f"🎰 \033[1m{balance}\033[0m \033[2m{c['rank']}\033[0m")
+        print(f"⚡ \033[1m{c['points']:,}\033[0m \033[2m{c['rank']}\033[0m")
     except Exception:
-        print("🎰")
+        print("⚡")
 
 
 def edit_settings(install):
@@ -96,7 +101,7 @@ def edit_settings(install):
     cmd = f"python3 {shlex.quote(str(SCRIPT))}"
     hooks = s.setdefault("hooks", {})
     for event in ("Stop", "PostToolUse"):
-        groups = [g for g in hooks.get(event, []) if not any(MARK in h.get("command", "") for h in g.get("hooks", []))]
+        groups = [g for g in hooks.get(event, []) if not any(ours(h.get("command", "")) for h in g.get("hooks", []))]
         if install:
             groups.append({"hooks": [{"type": "command", "command": cmd, "timeout": 5}]})
         if groups:
@@ -105,26 +110,38 @@ def edit_settings(install):
             hooks.pop(event, None)
     if not hooks:
         s.pop("hooks", None)
-    # an older install may point the status line at another copy of this script: take it over
-    if install and ("statusLine" not in s or "hook.py" in s["statusLine"].get("command", "")):
+    line = s.get("statusLine", {}).get("command", "")
+    if install and ("statusLine" not in s or "hook.py" in line):
         s["statusLine"] = {"type": "command", "command": f"{cmd} status"}
-    elif not install and MARK in s.get("statusLine", {}).get("command", ""):
+    elif not install and ours(line):
         s.pop("statusLine")
     SETTINGS.parent.mkdir(parents=True, exist_ok=True)
     SETTINGS.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n")
 
 
+def clean_older_install():
+    """Earlier versions lived in ~/.config/prompt-and-*/: remove their hook files (never other files)."""
+    for d in (HOME / ".config").glob("prompt-and-*"):
+        for name in ("hook.py", "online.json"):
+            (d / name).unlink(missing_ok=True)
+    for f in (HOME / ".cache").glob("prompt-and-*/online.json"):
+        f.unlink(missing_ok=True)
+    for f in (OPENCODE / "plugins").glob("prompt-and-*.js"):
+        f.unlink(missing_ok=True)
+
+
 def setup(code):
     try:
-        me = post({"code": code}, path="setup", timeout=10)
+        me = post({"code": code}, path="setup", timeout=10, url=URL)
     except Exception as e:
         sys.exit(f"Setup refused: {e}")
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
     # the script copies itself in place: this copy is what Claude Code will call
-    SCRIPT.write_bytes(fetch(f"{URL}/hook.py"))
+    SCRIPT.write_bytes(fetch(f"{URL}/hook.py").replace(URL.encode(), b"__SERVER" + b"_URL__"))
     fd = os.open(CONFIG, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump({"url": URL, "token": me["token"]}, f)
+    clean_older_install()
     try:
         remember(post({"check": True}, me["token"]))
     except Exception:
@@ -135,12 +152,12 @@ def setup(code):
         done.append("Claude Code")
     if OPENCODE.exists() or shutil.which("opencode"):
         OPENCODE_PLUGIN.parent.mkdir(parents=True, exist_ok=True)
-        OPENCODE_PLUGIN.write_bytes(fetch(f"{URL}/opencode-casino.js"))
+        OPENCODE_PLUGIN.write_bytes(fetch(f"{URL}/opencode-plugin.js"))
         done.append("OpenCode")
     if not done:
         sys.exit("Neither Claude Code nor OpenCode found on this machine.")
-    print(f"All set {me['pseudo']}, your AI is connected to {' and '.join(done)}.")
-    print("Restart it, and every reply will earn you play-money tokens.")
+    print(f"All set {me['pseudo']}: {' and '.join(done)} now {'reports' if len(done) == 1 else 'report'} activity to your team leaderboard.")
+    print("Restart it, and each reply earns you points.")
 
 
 def remove():
@@ -157,7 +174,7 @@ if __name__ == "__main__":
         send(sys.argv[2])
     elif cmd == "setup":
         if len(sys.argv) < 3:
-            sys.exit("The code is missing: copy the full command from House, Account.")
+            sys.exit("The code is missing: copy the full command from your Account page.")
         setup(sys.argv[2])
     else:
         {"status": status, "remove": remove}.get(cmd, hook)()

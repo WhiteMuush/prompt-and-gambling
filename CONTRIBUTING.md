@@ -35,9 +35,9 @@ node test/e2e.mjs                         # end-to-end, security included
 
 ## Adding another AI tool
 
-Look at `online/hook/opencode-casino.js`: a plugin only has to POST
+Look at `online/hook/opencode-plugin.js`: a plugin only has to POST
 `{"event": "reply" | "tool", "id": "<uuid>"}` to `/api/earn` with the player's
-token. Then teach `online/hook/casino_hook.py setup` to install it.
+token. Then teach `online/hook/points_hook.py setup` to install it.
 
 ## Commits and pull requests
 

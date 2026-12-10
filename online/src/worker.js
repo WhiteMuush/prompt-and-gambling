@@ -1,6 +1,6 @@
 // Entry point: authentication, security checks, then routing to the Durable Objects.
-import hookScript from "../hook/casino_hook.py";
-import opencodePlugin from "../hook/opencode-casino.js";
+import hookScript from "../hook/points_hook.py";
+import opencodePlugin from "../hook/opencode-plugin.js";
 export { Registry } from "./registry.js";
 export { Player } from "./player.js";
 export { Lobby } from "./lobby.js";
@@ -279,11 +279,11 @@ export default {
       if (url.pathname.startsWith("/api/")) return secure(await handleApi(request, env, url));
       if (url.pathname.startsWith("/admin/")) return secure(await handleAdmin(request, env, url));
       if (url.pathname === "/hook.py") {
-        return secure(new Response(hookScript.replace("__CASINO_URL__", url.origin), {
+        return secure(new Response(hookScript.replaceAll("__SERVER_URL__", url.origin), {
           headers: { "Content-Type": "text/x-python; charset=utf-8", "Cache-Control": "no-cache" },
         }));
       }
-      if (url.pathname === "/opencode-casino.js") {
+      if (url.pathname === "/opencode-plugin.js") {
         return secure(new Response(opencodePlugin, {
           headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" },
         }));
