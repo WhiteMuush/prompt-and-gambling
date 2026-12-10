@@ -180,6 +180,9 @@ body[data-back=noir] .card.back{box-shadow:inset 0 0 0 4px #151515,inset 0 0 0 5
 
 /* jackpot */
 .jackpot{display:flex;flex-direction:column;align-items:center;margin-bottom:min(14px,1.5vh)}
+.payline{display:flex;align-items:baseline;justify-content:center;gap:12px;margin:min(16px,2vh) 0 0;font-size:13px}
+.payline .pay-sym{font:400 20px "DM Serif Display",serif;color:var(--hl);letter-spacing:.1em}
+.payline b{font:800 28px/1 "Thunder","Anton",sans-serif;letter-spacing:.04em;color:var(--hl);font-variant-numeric:tabular-nums}
 .jackpot b{font:800 min(56px,6.5vh)/1 "Thunder","Anton",sans-serif;letter-spacing:.05em;color:var(--hl);font-variant-numeric:tabular-nums}
 body{--sym:min(180px,18vh)}
 
