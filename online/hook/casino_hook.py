@@ -104,7 +104,8 @@ def edit_settings(install):
             hooks.pop(event, None)
     if not hooks:
         s.pop("hooks", None)
-    if install and "statusLine" not in s:
+    # an older install may point the status line at another copy of this script: take it over
+    if install and ("statusLine" not in s or "hook.py" in s["statusLine"].get("command", "")):
         s["statusLine"] = {"type": "command", "command": f"{cmd} status"}
     elif not install and MARK in s.get("statusLine", {}).get("command", ""):
         s.pop("statusLine")
