@@ -5,6 +5,10 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
+  "routes": [
+    { "pattern": "promptandgambling.site", "custom_domain": true },
+    { "pattern": "www.promptandgambling.site", "custom_domain": true }
+  ],
   "assets": {
     "directory": "../static",
     "binding": "ASSETS",
