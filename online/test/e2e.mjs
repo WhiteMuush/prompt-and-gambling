@@ -181,8 +181,11 @@ await check("password: required, sign in, lockout, reset", async () => {
   assert.equal((await req("/api/me", { cookie: ok.setCookie.split(";")[0] })).data.pseudo, who);
   assert.equal((await login(who, PW, "https://evil.example")).status, 403);
   assert.equal((await login("Personne", PW)).status, 401);
-  for (let i = 0; i < 5; i++) assert.equal((await login(who, "mauvais mot")).status, 401);
-  assert.equal((await login(who, PW)).status, 429);
+  const from = (ip, password) => req("/api/login", { method: "POST", body: { pseudo: who, password }, headers: { "CF-Connecting-IP": ip } });
+  for (let i = 0; i < 5; i++) assert.equal((await from("203.0.113.9", "wrong password")).status, 401);
+  assert.equal((await from("203.0.113.9", PW)).status, 429);
+  // someone guessing from another address never locks the owner out
+  assert.equal((await from("198.51.100.7", PW)).status, 200);
   const id = (await admin("/admin/players")).data.find(p => p.pseudo === who).id;
   const reset = await admin(`/admin/players/${id}/password`, {});
   assert.equal(reset.status, 200);

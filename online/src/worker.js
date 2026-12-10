@@ -210,15 +210,16 @@ async function handleApi(request, env, url) {
     const pseudo = String(body.pseudo || "").trim().slice(0, 20);
     const password = typeof body.password === "string" ? body.password.slice(0, 200) : "";
     const reg = registry(env);
-    const who = await reg.credentials(pseudo);
+    const ip = request.headers.get("CF-Connecting-IP") || "local";
+    const who = await reg.credentials(pseudo, ip);
     const good = await checkPassword(password, who ? who.pass : DUMMY);
     if (who && who.locked) return fail(429, "Too many attempts: try again in 15 minutes");
     if (!who || !good) {
-      if (who) await reg.loginFailed(who.id);
+      if (who) await reg.loginFailed(who.id, ip);
       return fail(401, "Wrong nickname or password");
     }
     const session = token();
-    await reg.loginOk(who.id, await sha256(session));
+    await reg.loginOk(who.id, ip, await sha256(session));
     return json({ pseudo: who.pseudo }, 200, { "Set-Cookie": setCookie(session, SESSION_TTL) });
   }
 

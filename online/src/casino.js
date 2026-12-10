@@ -146,8 +146,13 @@ export function missionEvent(w, event, amount = 1) {
   }
 }
 
+export const MAX_BET = 5000;
+// boosts are capped below their price, so no bet size makes them profitable
+export const LUCKY_MAX = 600, INSURANCE_MAX = 500, JACKPOT_FULL_BET = 100;
+
 export function stake(w, amount) {
   if (!isInt(amount) || amount <= 0) throw new BetError("Invalid bet");
+  if (amount > MAX_BET) throw new BetError(`Maximum bet is ${MAX_BET.toLocaleString("en-US")}`);
   if (amount > w.balance) throw new BetError("Not enough tokens");
   w.balance -= amount;
 }
@@ -232,7 +237,7 @@ export function playSlots(w, body) {
     bet = body.bet;
     stake(w, bet);
     // 2% of every paid bet feeds the progressive jackpot
-    w.jackpot += Math.max(1, floor(bet * 2 / 100));
+    w.jackpot += floor(bet * 2 / 100);
   }
   const names = Object.keys(SYMBOLS), weights = Object.values(SYMBOLS);
   const reels = [0, 1, 2].map(() => rng.weighted(names, weights));
@@ -240,15 +245,16 @@ export function playSlots(w, body) {
   if (label.startsWith("Triple")) label = `Triple ${NAMES[reels[0]]}`;
   let payout = bet * mult, jackpot = 0;
   if (reels.every(r => r === "spark") && !free) {
-    jackpot = w.jackpot;
+    // the full jackpot needs a bet of 100 or more; smaller bets win their share, the rest stays
+    jackpot = floor(w.jackpot * Math.min(1, bet / JACKPOT_FULL_BET));
     payout += jackpot;
-    w.jackpot = JACKPOT_SEED;
+    w.jackpot = w.jackpot - jackpot > JACKPOT_SEED ? w.jackpot - jackpot : JACKPOT_SEED;
     label = "JACKPOT";
   }
   let lucky = false;
-  if (mult > 1 && b.lucky > 0) {
+  if (mult > 1 && b.lucky > 0 && !free) {
     b.lucky -= 1;
-    payout *= 2;
+    payout += Math.min(payout, LUCKY_MAX);
     lucky = true;
     label += ", doubled by the lucky charm";
   }
@@ -301,7 +307,7 @@ export function playRoulette(w, body) {
   let refund = 0;
   if (payout === 0 && w.boosts.insurance > 0) {
     w.boosts.insurance -= 1;
-    refund = floor(total / 2);
+    refund = Math.min(floor(total / 2), INSURANCE_MAX);
   }
   w.balance += payout + refund;
   const color = n === 0 ? "green" : REDS.has(n) ? "red" : "black";
@@ -629,8 +635,8 @@ export const GAMES = { slots: playSlots, roulette: playRoulette, blackjack: play
 
 export const CATALOG = [
   { id: "free10", cat: "boost", name: "Ten free spins", desc: "Ten 25-token spins on the slots, on the house.", price: 600, rank: 0 },
-  { id: "lucky", cat: "boost", name: "Lucky charm", desc: "Your next real slots win is doubled.", price: 900, rank: 0 },
-  { id: "insurance", cat: "boost", name: "Insurance", desc: "Your next lost roulette spin gives back half the bet.", price: 700, rank: 0 },
+  { id: "lucky", cat: "boost", name: "Lucky charm", desc: "Your next paid slots win is doubled, up to +600.", price: 900, rank: 0 },
+  { id: "insurance", cat: "boost", name: "Insurance", desc: "Your next lost roulette spin gives back half the bet, up to 500.", price: 700, rank: 0 },
   { id: "claude2", cat: "boost", name: "Claude ×2", desc: "Your AI earnings double for one hour.", price: 1500, rank: 1 },
   { id: "theme:papier", cat: "theme", name: "Paper", desc: "The House beige.", price: 0, rank: 0 },
   { id: "theme:nuit", cat: "theme", name: "Night", desc: "The lights go down.", price: 3000, rank: 0 },

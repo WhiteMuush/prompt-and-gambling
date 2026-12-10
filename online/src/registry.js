@@ -22,6 +22,7 @@ export class Registry extends DurableObject {
         CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, player_id TEXT NOT NULL,
           expires INTEGER NOT NULL, last_seen INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS hook_tokens (hash TEXT PRIMARY KEY, player_id TEXT NOT NULL UNIQUE, created INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS login_fails (k TEXT PRIMARY KEY, fails INTEGER NOT NULL, locked_until INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS setup_codes (hash TEXT PRIMARY KEY, player_id TEXT NOT NULL UNIQUE, expires INTEGER NOT NULL);
       `);
       // group invites: one link, several sign-ups. Older single-use invites already used get 0 places left
@@ -79,22 +80,26 @@ export class Registry extends DurableObject {
   }
 
   // the Worker checks the password (PBKDF2), the registry only counts failures
-  credentials(pseudo) {
-    const row = this.sql.exec("SELECT id, pseudo, pass, locked_until FROM players WHERE pseudo = ? AND disabled = 0", pseudo).toArray()[0];
+  // the lock is per player AND per address: someone guessing from elsewhere never locks the owner out
+  credentials(pseudo, ip) {
+    const row = this.sql.exec("SELECT id, pseudo, pass FROM players WHERE pseudo = ? AND disabled = 0", pseudo).toArray()[0];
     if (!row) return null;
-    return { id: row.id, pseudo: row.pseudo, pass: row.pass, locked: row.locked_until > now() };
+    const f = this.sql.exec("SELECT locked_until FROM login_fails WHERE k = ?", `${row.id}|${ip}`).toArray()[0];
+    return { id: row.id, pseudo: row.pseudo, pass: row.pass, locked: !!f && f.locked_until > now() };
   }
 
-  loginFailed(playerId) {
-    // 5 failures in a row: account locked for 15 minutes
-    this.sql.exec(`UPDATE players SET
-      locked_until = CASE WHEN fails + 1 >= 5 THEN ? ELSE locked_until END,
-      fails = CASE WHEN fails + 1 >= 5 THEN 0 ELSE fails + 1 END WHERE id = ?`, now() + 15 * 60, playerId);
+  loginFailed(playerId, ip) {
+    // 5 failures in a row from one address: that address is locked out of this account for 15 minutes
+    this.sql.exec(`INSERT INTO login_fails (k, fails, locked_until) VALUES (?, 1, 0)
+      ON CONFLICT(k) DO UPDATE SET
+        locked_until = CASE WHEN fails + 1 >= 5 THEN ? ELSE locked_until END,
+        fails = CASE WHEN fails + 1 >= 5 THEN 0 ELSE fails + 1 END`, `${playerId}|${ip}`, now() + 15 * 60);
+    this.sql.exec("DELETE FROM login_fails WHERE locked_until < ? AND fails = 0 AND locked_until > 0", now() - DAY);
   }
 
-  loginOk(playerId, sessionHash) {
+  loginOk(playerId, ip, sessionHash) {
     this.ctx.storage.transactionSync(() => {
-      this.sql.exec("UPDATE players SET fails = 0, locked_until = 0 WHERE id = ?", playerId);
+      this.sql.exec("DELETE FROM login_fails WHERE k = ?", `${playerId}|${ip}`);
       this.sql.exec("INSERT INTO sessions (hash, player_id, expires, last_seen) VALUES (?, ?, ?, ?)",
         sessionHash, playerId, now() + SESSION_TTL, now());
     });

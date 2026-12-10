@@ -82,6 +82,29 @@ describe("slots", () => {
     assert.equal(r.jackpot_won, 9002);
     assert.equal(w.jackpot, C.JACKPOT_SEED);
   });
+  test("small bets feed no jackpot and win only their share of it", () => {
+    fresh({ balance: 1000, jackpot: 9000 });
+    rng.weighted = () => "cherry";
+    for (let i = 0; i < 20; i++) call("play/slots", { bet: 1 });
+    assert.equal(w.jackpot, 9000);
+    rng.weighted = () => "spark";
+    const r = call("play/slots", { bet: 10 });
+    assert.equal(r.jackpot_won, 900);
+    assert.equal(w.jackpot, 8100);
+  });
+  test("lucky charm is capped and ignores free spins", () => {
+    fresh({ balance: 10000, boosts: { free_spins: 1, lucky: 1, insurance: 0, claude_x2_until: 0 } });
+    rng.weighted = () => "star";
+    const f = call("play/slots", { free: true });
+    assert.equal(f.lucky, false);
+    assert.equal(w.boosts.lucky, 1);
+    const r = call("play/slots", { bet: 1000 });
+    assert.equal(r.payout, 1000 * 30 + C.LUCKY_MAX);
+  });
+  test("maximum bet", () => {
+    fresh({ balance: 100000 });
+    assert.throws(() => call("play/slots", { bet: C.MAX_BET + 1 }), BetError);
+  });
   test("theoretical return between 90 and 100%", () => {
     const S = { cherry: 30, lemon: 25, bell: 18, star: 12, diamond: 8, seven: 5, spark: 2 };
     const t = 100;
