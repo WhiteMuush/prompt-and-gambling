@@ -128,7 +128,9 @@ npx wrangler secret put ADMIN_TOKEN     # admin secret, also keep it in ~/.confi
 npx wrangler deploy
 ```
 
-`~/.config/prompt-and-gambling/admin.json` holds `{"url": "https://...workers.dev", "token": "..."}` (mode 600). Then:
+`SITE_URL` in `wrangler.jsonc` is the one public address: invite links and hook installs always use it, and pages opened on any other host (`www.`, `workers.dev`) redirect there. API calls still answer on every host, so hooks installed with an older address keep earning.
+
+`~/.config/prompt-and-gambling/admin.json` holds `{"url": "https://promptandgambling.site", "token": "..."}` (mode 600). Then:
 
 ```sh
 node scripts/admin.mjs invite-admin "You"  # your invite: you can then invite from House, Account
