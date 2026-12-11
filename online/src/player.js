@@ -77,6 +77,14 @@ export class Player extends DurableObject {
     return this.summary(w);
   }
 
+  setBalance(balance) {
+    const w = this.load(), before = w.balance;
+    w.balance = balance;
+    this.save(w, "admin", before);
+    this.publish(w, null);
+    return this.summary(w);
+  }
+
   wallet(since) {
     const w = this.load();
     const missionsBefore = w.missions.date;

@@ -6,6 +6,7 @@
 //   node scripts/admin.mjs players             lists the players
 //   node scripts/admin.mjs invites             lists the invites
 //   node scripts/admin.mjs password <id>       new temporary password (forgotten password)
+//   node scripts/admin.mjs balance <id> 900    sets a player's balance (logged in their ledger)
 //   node scripts/admin.mjs revoke <id>         cuts all access for a player
 //   node scripts/admin.mjs draw                draws the weekly pot now instead of Friday 16:00
 //   node scripts/admin.mjs reset               every account back to 0 tokens and 5 free spins
@@ -55,6 +56,9 @@ if (cmd === "invite" || cmd === "invite-admin") {
 } else if (cmd === "password" && arg) {
   const r = await call(`/admin/players/${arg}/password`, {});
   console.log(`New password for ${r.pseudo}: ${r.password}\nThey are signed out everywhere and sign in again with this one.`);
+} else if (cmd === "balance" && arg && process.argv[4] !== undefined) {
+  const r = await call(`/admin/players/${arg}/balance`, { balance: Number(process.argv[4]) });
+  console.log(`Balance set to ${r.balance}.`);
 } else if (cmd === "revoke" && arg) {
   const r = await call(`/admin/players/${arg}/revoke`, {});
   console.log(`${r.pseudo} no longer has access to the casino.`);

@@ -145,6 +145,13 @@ async function handleAdmin(request, env, url) {
   }
   const lg = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/ledger$/);
   if (lg && request.method === "GET") return json(await playerOf(env, lg[1]).ledger(500));
+  const bal = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/balance$/);
+  if (bal && request.method === "POST") {
+    const { balance } = await readJson(request);
+    if (!Number.isSafeInteger(balance) || balance < 0 || balance > 1e9) return fail(400, "Balance: a whole number from 0 to 1,000,000,000");
+    if (!(await reg.listPlayers()).some(p => p.id === bal[1])) return fail(404, "Unknown player");
+    return json(await playerOf(env, bal[1]).setBalance(balance));
+  }
   const pw = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/password$/);
   if (pw && request.method === "POST") {
     const temp = token().slice(0, 12);

@@ -966,7 +966,8 @@ function applyWallet(w) {
 }
 
 const MULT = () => W.price_mult || 1;
-const priceOf = p => p ? Math.max(50, Math.round(p * MULT() / 50) * 50) : p;
+const priceOf = (p, floor = 0) => p ? Math.max(50, Math.round(p * Math.max(floor, MULT()) / 50) * 50) : p;
+const chestPriceOf = p => priceOf(p, 1);
 function itemState(it) {
   const owned = W.owned.includes(it.id);
   const cat = it.id.split(":")[0], name = it.id.split(":")[1];
@@ -1016,9 +1017,9 @@ function renderPane() {
   } else if (pane === "coffres") {
     el.innerHTML = `<div class="chests">${Object.entries(SHOP.chests).map(([k, c]) => {
       const free = W.free_chests[k] || 0, locked = W.rank.index < c.rank && !free;
-      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} free` : fmt(priceOf(c.price))}</span></div>
+      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} free` : fmt(chestPriceOf(c.price))}</span></div>
         <ul class="odds">${c.odds.map(o => `<li><span class="dotr ${RARITY_CLASS[o.rarity]}"></span>${o.rarity[0].toUpperCase() + o.rarity.slice(1)}<span class="muted">${o.pct} %</span></li>`).join("")}</ul>
-        <button class="primary" data-chest="${k}" ${locked || (!free && priceOf(c.price) > W.balance) ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[c.rank].name}` : free ? "Open, free" : "Open"}</button></article>`;
+        <button class="primary" data-chest="${k}" ${locked || (!free && chestPriceOf(c.price) > W.balance) ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[c.rank].name}` : free ? "Open, free" : "Open"}</button></article>`;
     }).join("")}</div>`;
   } else if (pane === "missions") {
     const all = W.missions.every(m => m.claimed);
@@ -1336,8 +1337,8 @@ async function openChest(kind) {
   if (r.reward.rarity === "legendary") sfx.jackpot(); else if (r.reward.rarity !== "common") sfx.win(r.reward.rarity === "epic");
   await poll();
   const c = SHOP.chests[kind], free = W.free_chests[kind] || 0;
-  $("#op-again").textContent = free ? "Open the next one" : `Open another (${fmt(priceOf(c.price))})`;
-  $("#op-again").disabled = !free && priceOf(c.price) > balance;
+  $("#op-again").textContent = free ? "Open the next one" : `Open another (${fmt(chestPriceOf(c.price))})`;
+  $("#op-again").disabled = !free && chestPriceOf(c.price) > balance;
   $("#op-close").disabled = false;
   busy = false;
   ($("#op-again").disabled ? $("#op-close") : $("#op-again")).focus();
