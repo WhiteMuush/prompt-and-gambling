@@ -1287,22 +1287,28 @@ function live(delay = 1000) {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`);
   let ping;
   ws.onopen = () => { delay = 1000; ping = setInterval(() => ws.send("ping"), 30000); };
-  ws.onmessage = e => { if (e.data !== "pong") renderBoard(JSON.parse(e.data)); };
+  // during a chest opening the leaderboard waits: it would show the new balance and the big win
+  ws.onmessage = e => {
+    if (e.data === "pong") return;
+    const b = JSON.parse(e.data);
+    if (chestOpening) heldBoard = b; else renderBoard(b);
+  };
   // reconnect with growing delay, capped at 30 s
   ws.onclose = () => { clearInterval(ping); setTimeout(() => live(Math.min(delay * 2, 30000)), delay); };
 }
 if (ONLINE) live();
 
 /* ---------- Chest opening ---------- */
-let currentChest = null;
+let currentChest = null, chestOpening = false, heldBoard = null;
 async function openChest(kind) {
   currentChest = kind;
   const ov = $("#opening"), tape = $("#tape");
   let r;
+  // busy before the request: a wallet poll landing meanwhile would show the winnings early
+  busy = chestOpening = true;
   try { r = await api("/api/shop/chest", { chest: kind }); }
-  catch (e) { return toast(`<b>!</b> ${e.message}`, true); }
-  busy = true;
-  setBalance(r.balance);
+  catch (e) { busy = chestOpening = false; return toast(`<b>!</b> ${e.message}`, true); }
+  setBalance(r.balance - (r.reward.amount || 0));
   ov.classList.remove("hidden");
   $("#op-title").textContent = SHOP.chests[kind].name;
   $("#reveal").textContent = " "; $("#reveal").className = "reveal";
@@ -1330,6 +1336,9 @@ async function openChest(kind) {
     await anim.finished;
   }
   tape.children[WIN].classList.add("won");
+  chestOpening = false;
+  setBalance(r.balance);
+  if (heldBoard) { renderBoard(heldBoard); heldBoard = null; }
   const rv = $("#reveal");
   rv.textContent = r.reward.label; rv.className = "reveal " + RARITY_CLASS[r.reward.rarity];
   if (!REDUCE) rv.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 500, easing: "cubic-bezier(.3,1.6,.5,1)" });

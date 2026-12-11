@@ -917,7 +917,7 @@ function shopChest(w, body) {
   addHistory(w, "coffre", paid, rkind === "tokens" ? value : 0, label);
   missionEvent(w, "chest_open");
   return {
-    reward: { label, rarity, kind: rkind, item: item ? item.id : null },
+    reward: { label, rarity, kind: rkind, item: item ? item.id : null, amount: !item && rkind === "tokens" ? value : 0 },
     pool: table.map(([, k, v, r]) => ({ label: rewardLabel(k, v), rarity: r })),
     weights: table.map(t => t[0]),
   };

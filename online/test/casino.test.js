@@ -350,6 +350,13 @@ describe("house", () => {
     call("shop/buy", { id: "back:noir" });
     fails("shop/buy", { id: "back:noir" });
   });
+  test("a chest says how many tokens it gave, so the page can hold them until the reveal", () => {
+    fresh({ balance: 10000, ai_total: 600 });
+    rng.weighted = table => table[2];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 15000);
+    rng.weighted = table => table[3];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 0);
+  });
   test("free chest costs nothing", () => {
     fresh({ balance: 0, free_chests: { maison: 1, noir: 0 } });
     assert.ok(call("shop/chest", { chest: "maison" }).reward.label);
