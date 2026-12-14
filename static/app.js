@@ -991,9 +991,29 @@ function claimable(w) {
 }
 
 // a rank name styled by its tier: dull at the bottom, MEGA EPIC at the top
-const rankIdx = name => SHOP ? SHOP.ranks.findIndex(r => r.name === name) : -1;
-const rankName = (name, i = rankIdx(name)) => i < 0 ? esc(name) : `<span class="rk t${Math.floor(i / 10)}${i === 99 ? " r99" : ""}">${esc(name)}</span>`;
+// the leaderboard keeps the rank each player had at their last update: names from the old 16-rank ladder
+// are mapped to the new rank with the same AI points, until that player plays again
+const OLD_RANKS = { "IA-Gambler I": 400, "IA-Gambler II": 600, "IA-Gambler III": 900, "IA-Silver-Gambler I": 1400,
+  "IA-Silver-Gambler II": 2000, "IA-Silver-Gambler III": 3100, "IA-Gold-Gambler I": 4600, "IA-Gold-Gambler II": 6900,
+  "IA-Gold-Gambler III": 10000, "IA-Platinum-Gambler I": 16000, "IA-Platinum-Gambler II": 24000, "IA-Platinum-Gambler III": 35000,
+  "IA-Diamond-Gambler I": 53000, "IA-Diamond-Gambler II": 80000, "IA-Diamond-Gambler III": 120000 };
+const rankIdx = name => {
+  if (!SHOP) return -1;
+  const i = SHOP.ranks.findIndex(r => r.name === name);
+  if (i >= 0 || !(name in OLD_RANKS)) return i;
+  return SHOP.ranks.reduce((k, r, j) => r.at <= OLD_RANKS[name] ? j : k, 0);
+};
+const rankName = (name, i = rankIdx(name)) => i < 0 ? esc(name) : `<span class="rk t${Math.floor(i / 10)}${i === 99 ? " r99" : ""}">${esc(SHOP.ranks[i].name)}</span>`;
 const rankThemes = (from, to) => SHOP ? SHOP.catalog.filter(it => it.unlock !== undefined && it.unlock > from && it.unlock <= to) : [];
+
+// the ladder ends above the nav bar, whatever the window height, so its last ranks stay reachable
+function fitRanks() {
+  const ol = $(".ranks"); if (!ol || !ol.offsetParent) return;
+  const navTop = $("nav").getBoundingClientRect().top;
+  const limit = Math.min(innerHeight, navTop > ol.getBoundingClientRect().top ? navTop : innerHeight) - 16;
+  ol.style.maxHeight = Math.max(160, limit - ol.getBoundingClientRect().top) + "px";
+}
+addEventListener("resize", fitRanks);
 
 function rankUp(from, to) {
   if (REDUCE || !SHOP) return;
@@ -1125,7 +1145,7 @@ function renderPane() {
         ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} ${SHOP.rank_basis === "earned" ? "more AI points" : "more to wager"} for ${esc(W.rank.next)}</span></div>` : ""}</li>`;
     }).join("")}</ol>`;
     // centre the current rank inside the list only, never scroll the page around it
-    requestAnimationFrame(() => { const ol = $(".ranks", el), cur = $("li.current", ol); if (cur) ol.scrollTop = cur.offsetTop - ol.clientHeight / 2 + cur.offsetHeight / 2; });
+    requestAnimationFrame(() => { fitRanks(); const ol = $(".ranks", el), cur = $("li.current", ol); if (cur) ol.scrollTop = cur.offsetTop - ol.clientHeight / 2 + cur.offsetHeight / 2; });
   }
 }
 
