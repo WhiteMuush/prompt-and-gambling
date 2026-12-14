@@ -629,7 +629,9 @@ async function renderSplit(s) {
 }
 
 api("/api/shop").then(x => { SHOP = x; }).finally(() => poll().then(() => bj("state")));
-setInterval(poll, 2000);
+// online, each poll is billed (free plan: 100k requests a day): a hidden tab asks nothing, a visible one every 5 s
+setInterval(() => { if (!ONLINE || !document.hidden) poll(); }, ONLINE ? 5000 : 2000);
+document.addEventListener("visibilitychange", () => { if (ONLINE && !document.hidden) poll(); });
 
 // the address keeps the open game (#roulette, #maison…): reloads and direct links
 function openFromHash() {

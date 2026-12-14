@@ -17,6 +17,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 import uuid
@@ -26,6 +27,10 @@ URL = "__SERVER_URL__"
 HOME = Path.home()
 CONFIG = HOME / ".config" / "prompt-points" / "config.json"
 CACHE = HOME / ".cache" / "prompt-points" / "status.json"
+SENT = CACHE.parent / "sent.json"
+# seconds between two paid events of a type, same as REWARDS in src/casino.js:
+# the server pays nothing inside these gaps, and every request counts against the free plan
+GAPS = {"Stop": 60, "PostToolUse": 30}
 SETTINGS = HOME / ".claude" / "settings.json"
 OPENCODE = HOME / ".config" / "opencode"
 OPENCODE_PLUGIN = OPENCODE / "plugins" / "prompt-points.js"
@@ -69,13 +74,22 @@ def remember(result):
     CACHE.write_text(json.dumps({"points": result.get("balance"), "rank": result.get("rank")}))
 
 
+def last_sent():
+    try:
+        return json.loads(SENT.read_text())
+    except Exception:
+        return {}
+
+
 def hook():
     """Called by Claude Code. Returns at once: sending happens in the background."""
     try:
         event = json.load(sys.stdin).get("hook_event_name", "")
     except Exception:
         return
-    if event not in ("Stop", "PostToolUse") or not CONFIG.exists():
+    if event not in GAPS or not CONFIG.exists():
+        return
+    if time.time() - last_sent().get(event, 0) < GAPS[event]:
         return
     subprocess.Popen([sys.executable, str(SCRIPT), "send", event], start_new_session=True,
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -84,6 +98,7 @@ def hook():
 def send(event):
     try:
         remember(post({"event": event, "id": str(uuid.uuid4())}, config()["token"]))
+        SENT.write_text(json.dumps({**last_sent(), event: time.time()}))
     except Exception:
         pass
 

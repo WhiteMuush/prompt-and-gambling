@@ -53,7 +53,18 @@ All randomness is cryptographic (`secrets.SystemRandom` in Python,
 3. A session cookie is required for everything except joining and `/api/earn`,
    which takes a hook token in `Authorization: Bearer`.
 4. Players are rate limited (60 actions per 10 s) and AI events are
-   de-duplicated by id and capped at 400 per hour.
+   de-duplicated by id and capped at 400 paid events per hour.
+
+## Free plan budget (online)
+
+Everything runs on the Cloudflare Workers free plan. Daily quotas: 100k Worker
+requests, 100k Durable Object requests (each RPC call counts), 5M SQLite rows
+read, 100k rows written.
+
+- `npm run test:rows` (in CI) fails when a route reads or writes more rows than its budget.
+- Durable Objects keep hot data in memory: the Lobby board, the hourly AI event count.
+- Nothing is written when nothing changed (a Crash poll, an unpaid AI event).
+- The hooks skip events inside the reward gaps; the page polls every 5 s, never while hidden.
 
 ## Design rules
 

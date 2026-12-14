@@ -8,10 +8,17 @@ import { join } from "node:path";
 
 const CONFIG = join(homedir(), ".config", "prompt-points", "config.json");
 const CACHE_DIR = join(homedir(), ".cache", "prompt-points");
+// seconds between two paid events, same as REWARDS in src/casino.js:
+// the server pays nothing inside these gaps, and every request counts against the free plan
+const GAPS = { tool: 30, reply: 60 };
+const lastSent = {};
 
 function send(event) {
+  const now = Date.now() / 1000;
+  if (now - (lastSent[event] || 0) < GAPS[event]) return;
   let c;
   try { c = JSON.parse(readFileSync(CONFIG, "utf8")); } catch { return; }
+  lastSent[event] = now;
   // no waiting: reporting must never slow OpenCode down
   fetch(`${c.url}/api/earn`, {
     method: "POST",
@@ -21,7 +28,7 @@ function send(event) {
   }).then(r => r.json()).then(r => {
     mkdirSync(CACHE_DIR, { recursive: true });
     writeFileSync(join(CACHE_DIR, "status.json"), JSON.stringify({ points: r.balance, rank: r.rank }));
-  }).catch(() => {});
+  }).catch(() => { delete lastSent[event]; });
 }
 
 export const PromptPointsPlugin = async () => ({
