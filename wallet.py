@@ -72,6 +72,7 @@ def _default():
         "jackpot": JACKPOT_SEED,
         "missions": {"date": "", "list": [], "bonus_claimed": False},
         "rank_themes": True,
+        "rank_best": 0,
     }
 
 @contextmanager
@@ -91,6 +92,9 @@ def wallet():
             (DATA / f"wallet.corrupt-{int(time.time())}.json").write_text(raw)
             w, raw = _default(), None
         legacy = "rank_themes" not in w
+        if "rank_best" not in w:
+            # ranks already reached before the 100-rank ladder pay nothing again
+            w["rank_best"] = rank_of(w)["index"] if "wagered_total" in w else 0
         for k, v in _default().items():
             w.setdefault(k, v)
         _night_is_free(w)
@@ -123,6 +127,14 @@ def _refund_bought_themes(w):
             w["balance"] += price
             add_event(w, price, f"{names[iid]} theme refunded: it comes with your rank now", "shop")
     w["rank_themes"] = True
+
+def rank_rewards(w, now):
+    """Each rank reached for the first time gives a House chest, the first rank of each tier a Black chest too."""
+    for r in range(w.get("rank_best", 0) + 1, now + 1):
+        w["free_chests"]["maison"] = w["free_chests"].get("maison", 0) + 1
+        if r % 10 == 0:
+            w["free_chests"]["noir"] = w["free_chests"].get("noir", 0) + 1
+    w["rank_best"] = max(w.get("rank_best", 0), now)
 
 def unlock_themes(w, announce=True):
     """Gives every theme the current rank has reached."""
@@ -221,11 +233,11 @@ def add_history(w, game, bet, payout, detail):
     w["history"] = w["history"][-30:]
     before = rank_of(w)["index"]
     w["wagered_total"] += bet
-    if rank_of(w)["index"] > before:
-        # each new rank gives a Black chest
-        w["free_chests"]["noir"] = w["free_chests"].get("noir", 0) + 1
+    now = rank_of(w)["index"]
+    if now > before:
         add_event(w, 0, f"Rank {rank_of(w)['name']}", "rank")
         unlock_themes(w)
+    rank_rewards(w, now)
     if bet:
         mission_event(w, "wager", bet)
     w["won_total"] += payout

@@ -35,6 +35,7 @@ export const JACKPOT_SEED = 5000;
 
 // name, AI points threshold, bonus on AI earnings (%), daily bonus. 100 ranks in 10 tiers, from shared/ranks.json.
 // Ranks follow points earned with the AI, capped per day: they cannot be farmed by replaying games.
+// Hard on purpose: at the daily cap, 2 days for the first rank, about a year for the last.
 export const RANKS = LADDER.ranks.map(r => [r.name, r.ai, r.claude_bonus, r.daily]);
 export const TIERS = LADDER.tiers;
 
@@ -65,6 +66,7 @@ export function defaultWallet() {
     effects: [],
     shop: { day: "", mult: 1 },
     free_chests: { maison: 0, noir: 0 },
+    rank_best: 0, ranks_v3: true,
     jackpot: JACKPOT_SEED,
     missions: { date: "", list: [], bonus_claimed: false },
     rank_themes: true,
@@ -82,6 +84,13 @@ export function startWallet() {
 
 export function normalize(w) {
   const legacy = !("rank_themes" in w);
+  // December 2026, 100 ranks: rank_best is recomputed on the new ladder so the ranks already reached
+  // pay nothing again, and unopened free Black chests are taken back, once
+  if (!("ranks_v3" in w)) {
+    w.rank_best = rankOf(w).index;
+    if (w.free_chests) w.free_chests.noir = 0;
+    w.ranks_v3 = true;
+  }
   const d = defaultWallet();
   for (const k of Object.keys(d)) if (!(k in w)) w[k] = d[k];
   for (const k of ["boosts", "curses"]) for (const [kk, v] of Object.entries(d[k])) if (!(kk in w[k])) w[k][kk] = v;
@@ -104,6 +113,15 @@ export function normalize(w) {
   }
   unlockThemes(w, false);
   return w;
+}
+
+// each rank reached for the first time gives a House chest, and the first rank of each tier a Black chest too
+export function rankRewards(w, now) {
+  for (let r = (w.rank_best || 0) + 1; r <= now; r++) {
+    w.free_chests.maison = (w.free_chests.maison || 0) + 1;
+    if (r % 10 === 0) w.free_chests.noir = (w.free_chests.noir || 0) + 1;
+  }
+  w.rank_best = Math.max(w.rank_best || 0, now);
 }
 
 // gives every theme the current rank has reached; announce = a line in the events for each new one
@@ -158,10 +176,12 @@ export function priceMult(w) {
   if (!w.shop || w.shop.day !== day) w.shop = { day, mult: wealthTier(Math.max(0, w.balance)) };
   return w.shop.mult;
 }
-export function scaledPrice(w, price) {
+export function scaledPrice(w, price, floorMult = 0) {
   if (!price) return price;
-  return Math.max(50, Math.round(price * priceMult(w) / 50) * 50);
+  return Math.max(50, Math.round(price * Math.max(floorMult, priceMult(w)) / 50) * 50);
 }
+// a chest pays out close to its base price: the low-balance discount would make it a money printer
+export const chestPrice = (w, price) => scaledPrice(w, price, 1);
 
 // reproducible daily draw: the same missions all day
 function seeded(str) {
@@ -272,12 +292,12 @@ export function earn(w, event) {
     w.ai_today += amount;
     const before = rankOf(w).index;
     w.ai_total = (w.ai_total || 0) + amount;
-    if (rankOf(w).index > before) {
-      // each new rank gives a Black chest
-      w.free_chests.noir = (w.free_chests.noir || 0) + 1;
+    const now = rankOf(w).index;
+    if (now > before) {
       addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
       unlockThemes(w);
     }
+    rankRewards(w, now);
     if (event === "Stop") missionEvent(w, "claude_stop");
     w.balance += amount;
     w.earned_total += amount;
@@ -924,7 +944,7 @@ function shopChest(w, body) {
   if ((w.free_chests[kind] || 0) > 0) w.free_chests[kind] -= 1;
   else {
     if (rankOf(w).index < chest.rank) throw new BetError(`Rank ${RANKS[chest.rank][0]} required`);
-    paid = scaledPrice(w, chest.price);
+    paid = chestPrice(w, chest.price);
     stake(w, paid, false);
   }
   const table = chest.table;
@@ -946,7 +966,7 @@ function shopChest(w, body) {
   addHistory(w, "coffre", paid, rkind === "tokens" ? value : 0, label);
   missionEvent(w, "chest_open");
   return {
-    reward: { label, rarity, kind: rkind, item: item ? item.id : null },
+    reward: { label, rarity, kind: rkind, item: item ? item.id : null, amount: !item && rkind === "tokens" ? value : 0 },
     pool: table.map(([, k, v, r]) => ({ label: rewardLabel(k, v), rarity: r })),
     weights: table.map(t => t[0]),
   };

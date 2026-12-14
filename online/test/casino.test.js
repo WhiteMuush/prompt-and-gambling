@@ -355,10 +355,35 @@ describe("house", () => {
     call("shop/buy", { id: "back:noir" });
     fails("shop/buy", { id: "back:noir" });
   });
+  test("a chest says how many tokens it gave, so the page can hold them until the reveal", () => {
+    fresh({ balance: 10000, ai_total: C.RANKS[2][1] });
+    rng.weighted = table => table[2];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 15000);
+    rng.weighted = table => table[3];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 0);
+  });
   test("free chest costs nothing", () => {
     fresh({ balance: 0, free_chests: { maison: 1, noir: 0 } });
     assert.ok(call("shop/chest", { chest: "maison" }).reward.label);
     assert.equal(w.free_chests.maison, 0);
+  });
+  test("a low-balance discount never applies to chests", () => {
+    fresh({ balance: 10000, ai_total: C.RANKS[2][1], shop: { day: C.today(), mult: 0.5 } });
+    rng.weighted = table => table[0];
+    call("shop/chest", { chest: "noir" });
+    assert.equal(w.balance, 10000 - 6000 + 2000);
+    fresh({ balance: 10000, shop: { day: C.today(), mult: 0.75 } });
+    call("shop/chest", { chest: "maison" });
+    assert.equal(w.balance, 10000 - 1200 + 400);
+  });
+  test("chests return less than their price, boosts counted at shop price and fallbacks included", () => {
+    const shop = Object.fromEntries(C.publicShop().catalog.map(i => [i.id, i.price]));
+    const worth = (kind, v) => kind === "tokens" ? v : kind === "cosmetic" ? 3000 : kind === "exclusive" ? 10000 : shop[kind] * v;
+    for (const c of Object.values(C.CHESTS)) {
+      const tot = c.table.reduce((a, t) => a + t[0], 0);
+      const ev = c.table.reduce((a, t) => a + t[0] * worth(t[1], t[2]), 0) / tot;
+      assert.ok(ev < c.price, `${c.name}: worth ${ev} for ${c.price}`);
+    }
   });
   test("chests return less than their price in tokens", () => {
     for (const c of Object.values(C.CHESTS)) {
@@ -419,7 +444,7 @@ describe("Claude Code earnings", () => {
   });
   test("rank bonus and Claude ×2", () => {
     w.last_daily = C.today();
-    w.ai_total = 14600; // Gold Novice, rank 30: +22%
+    w.ai_total = C.RANKS[30][1]; // Gold Novice, rank 30: +22%
     C.earn(w, "Stop");
     assert.equal(w.balance, 30);
     w.boosts.claude_x2_until = t + 600;
@@ -427,14 +452,55 @@ describe("Claude Code earnings", () => {
     C.earn(w, "Stop");
     assert.equal(w.balance, 30 + 60);
   });
-  test("ranks follow AI points, not bets, and a new rank gives a black chest", () => {
+  test("ranks follow AI points, not bets, and a new rank gives a House chest", () => {
     w.last_daily = C.today();
+    w.daily_chest = C.today();
     w.wagered_total = 10_000_000;
     assert.equal(C.rankOf(w).name, "Looser");
-    w.ai_total = 400;
+    w.ai_total = 2990;
     C.earn(w, "Stop");
-    assert.equal(C.rankOf(w).name, "Coin Sniffer");
-    assert.equal(w.free_chests.noir, 1);
+    assert.equal(C.rankOf(w).name, "Penniless Nobody");
+    assert.equal(w.free_chests.maison, 1);
+    assert.equal(w.free_chests.noir, 0);
+    assert.equal(w.rank_best, 1);
+  });
+  test("ranks are hard: 3,000 to 540,000 AI points, about a year at the daily cap", () => {
+    assert.equal(C.RANKS[1][1], 3000);
+    assert.equal(C.RANKS.at(-1)[1], 540000);
+    assert.ok(C.RANKS.at(-1)[1] / C.AI_DAILY_CAP >= 360);
+  });
+  test("a House chest per new rank, a Black chest per new tier, never twice", () => {
+    w.last_daily = C.today();
+    w.daily_chest = C.today();
+    w.rank_best = 9;
+    w.ai_total = C.RANKS[9][1] - 10;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).index, 9);
+    assert.deepEqual([w.free_chests.maison, w.free_chests.noir], [0, 0]);
+    t += 60;
+    w.ai_total = C.RANKS[10][1] - 10;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).index, 10);
+    assert.deepEqual([w.free_chests.maison, w.free_chests.noir], [1, 1]);
+    t += 60;
+    w.ai_total = C.RANKS[12][1] - 10;
+    C.earn(w, "Stop");
+    assert.deepEqual([w.free_chests.maison, w.free_chests.noir], [3, 1]);
+    assert.equal(w.rank_best, 12);
+  });
+  test("wallets from older ladders: rank_best recomputed, unopened black chests removed, once", () => {
+    const old = C.defaultWallet();
+    delete old.ranks_v3;
+    delete old.rank_best;
+    Object.assign(old, { ai_total: C.RANKS[7][1], free_chests: { maison: 2, noir: 4 } });
+    C.normalize(old);
+    assert.equal(old.free_chests.noir, 0);
+    assert.equal(old.free_chests.maison, 2);
+    assert.equal(old.rank_best, 7);
+    old.free_chests.noir = 1;
+    C.normalize(old);
+    assert.equal(old.free_chests.noir, 1);
+    assert.equal(C.normalize(C.defaultWallet()).rank_best, 0);
   });
   test("daily AI earnings cap, reset the next day", () => {
     w.last_daily = C.today();

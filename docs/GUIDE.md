@@ -49,11 +49,11 @@ The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:
 - daily bonus from 200 to 1,000 depending on your rank;
 - rank bonus on these earnings (up to +50%), doubled with the Claude ×2 boost.
 
-Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned: a 16-step ladder from Looser to IA-Diamond-Gambler III (IA-Gambler, then Silver, Gold, Platinum and Diamond, each in I, II, III; 400 up to 120,000 points), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
+Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned (3,000 up to 540,000 points, about a year at the daily cap), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
 
 ## The House
 
-- Ranks: 100 of them in 10 tiers (Dirt, Bronze, Silver, Gold, Platinum, Ruby, Sapphire, Emerald, Diamond, Mythic), from Looser to The House Itself. Locally they follow the total amount bet (1,000 up to 500,000,000), online the points earned with your AI (200 up to 750,000). The list lives in `shared/ranks.json`. Each new rank gives a Black chest, and the higher the tier, the louder the rank name and its rank-up show.
+- Ranks: 100 of them in 10 tiers (Dirt, Bronze, Silver, Gold, Platinum, Ruby, Sapphire, Emerald, Diamond, Mythic), from Looser to The House Itself. Locally they follow the total amount bet (1,000 up to 500,000,000), online the points earned with your AI (3,000 up to 540,000). The list lives in `shared/ranks.json`. Each rank reached for the first time gives a House chest, and the first rank of each tier a Black chest too; a rank never pays twice. The higher the tier, the louder the rank name and its rank-up show.
 - Shop: free spins (10 or 50), lucky charm, roulette insurance, Claude ×2.
 - 25 boosts and 25 curses driven by one shared engine (shared/items.json): boosts raise a win or soften a loss; curses shave another player's win, lock a game, burn or steal tokens, or dress up their screen. Anything touching another player's AI points costs a million and needs a ticked "I alone am responsible" box.
 - The shop scales to your own wealth, a snapshot taken once a day: a casual balance pays the base price, a rich one pays up to double, a broke one gets a discount.
@@ -130,7 +130,9 @@ npx wrangler secret put ADMIN_TOKEN     # admin secret, also keep it in ~/.confi
 npx wrangler deploy
 ```
 
-`~/.config/prompt-and-gambling/admin.json` holds `{"url": "https://...workers.dev", "token": "..."}` (mode 600). Then:
+`SITE_URL` in `wrangler.jsonc` is the one public address: invite links and hook installs always use it, and pages opened on any other host (`www.`, `workers.dev`) redirect there. API calls still answer on every host, so hooks installed with an older address keep earning.
+
+`~/.config/prompt-and-gambling/admin.json` holds `{"url": "https://promptandgambling.site", "token": "..."}` (mode 600). Then:
 
 ```sh
 node scripts/admin.mjs invite-admin "You"  # your invite: you can then invite from House, Account

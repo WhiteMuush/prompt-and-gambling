@@ -22,13 +22,22 @@ export class Lobby extends DurableObject {
     });
   }
 
-  snapshot() {
-    return {
-      type: "board",
-      players: this.sql.exec("SELECT id, pseudo, balance, rank, biggest_win FROM scores ORDER BY balance DESC").toArray(),
+  // the whole board is read once per wake-up (rows read are billed): a bet then only touches its own row
+  // update() patches it; the rarer changes drop it and the next read loads it again
+  state() {
+    this.cache ??= {
+      players: new Map(this.sql.exec("SELECT id, pseudo, balance, rank, biggest_win FROM scores").toArray().map(p => [p.id, p])),
       feed: this.sql.exec("SELECT pseudo, game, amount, ts FROM feed ORDER BY n DESC LIMIT ?", FEED_KEEP).toArray(),
-      pot: this.potView(),
+      pot: this.sql.exec("SELECT id, pseudo, amount FROM pot").toArray(),
+      drawAt: this.meta("draw_at"),
+      last: this.meta("last_draw"),
     };
+    return this.cache;
+  }
+
+  snapshot() {
+    const s = this.state();
+    return { type: "board", players: [...s.players.values()].sort((a, b) => b.balance - a.balance), feed: s.feed, pot: this.potView() };
   }
 
   meta(k) {
@@ -42,10 +51,10 @@ export class Lobby extends DurableObject {
 
   /* ---------- Weekly pot: everyone deposits, Friday 16:00 (Paris) one depositor takes it all ---------- */
   potView() {
-    const entries = this.sql.exec("SELECT id, pseudo, amount FROM pot ORDER BY amount DESC").toArray();
-    const draw_at = this.meta("draw_at") || nextDraw(Date.now()) / 1000;
-    return { total: entries.reduce((a, e) => a + e.amount, 0), entries, draw_at, closes_at: draw_at - CLOSE_MS / 1000,
-      last: this.meta("last_draw") };
+    const s = this.state();
+    const entries = [...s.pot].sort((a, b) => b.amount - a.amount);
+    const draw_at = s.drawAt || nextDraw(Date.now()) / 1000;
+    return { total: entries.reduce((a, e) => a + e.amount, 0), entries, draw_at, closes_at: draw_at - CLOSE_MS / 1000, last: s.last };
   }
 
   async potOpen() {
@@ -62,6 +71,7 @@ export class Lobby extends DurableObject {
       await this.ctx.storage.setAlarm(at);
       this.setMeta("draw_at", at / 1000);
     }
+    this.cache = null;
     this.broadcast(this.snapshot());
     return this.potView();
   }
@@ -87,6 +97,7 @@ export class Lobby extends DurableObject {
       this.setMeta("last_draw", { pseudo: winner.pseudo, amount: total, chance: Math.round(winner.amount * 100 / total), players: entries.length, ts: t });
       this.sql.exec("INSERT INTO feed (pseudo, game, amount, ts) VALUES (?, ?, ?, ?)", winner.pseudo, "pot", total, t);
     });
+    this.cache = null;
     this.broadcast(this.snapshot());
   }
 
@@ -106,6 +117,10 @@ export class Lobby extends DurableObject {
       this.sql.exec("INSERT INTO feed (pseudo, game, amount, ts) VALUES (?, ?, ?, ?)", p.pseudo, highlight.game, highlight.amount, t);
       this.sql.exec("DELETE FROM feed WHERE n <= (SELECT MAX(n) FROM feed) - ?", FEED_KEEP);
     }
+    if (this.cache) {
+      this.cache.players.set(id, { id, pseudo: p.pseudo, balance: p.balance, rank: p.rank, biggest_win: p.biggest_win });
+      if (highlight) this.cache.feed = [{ pseudo: p.pseudo, game: highlight.game, amount: highlight.amount, ts: t }, ...this.cache.feed].slice(0, FEED_KEEP);
+    }
     this.broadcast(this.snapshot());
   }
 
@@ -113,6 +128,7 @@ export class Lobby extends DurableObject {
     this.sql.exec("DELETE FROM scores WHERE id = ?", id);
     this.sql.exec("DELETE FROM feed WHERE pseudo = ?", pseudo);
     this.sql.exec("DELETE FROM pot WHERE id = ?", id);
+    this.cache = null;
     this.broadcast(this.snapshot());
   }
 
@@ -120,6 +136,7 @@ export class Lobby extends DurableObject {
     this.sql.exec("UPDATE scores SET pseudo = ? WHERE id = ?", pseudo, id);
     this.sql.exec("UPDATE feed SET pseudo = ? WHERE pseudo = ?", pseudo, oldPseudo);
     this.sql.exec("UPDATE pot SET pseudo = ? WHERE id = ?", pseudo, id);
+    this.cache = null;
     this.broadcast(this.snapshot());
   }
 
@@ -128,6 +145,7 @@ export class Lobby extends DurableObject {
     this.sql.exec("DELETE FROM pot");
     this.sql.exec("DELETE FROM meta");
     await this.ctx.storage.deleteAlarm();
+    this.cache = null;
     this.broadcast(this.snapshot());
   }
 

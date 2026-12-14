@@ -325,6 +325,17 @@ class Rewards(unittest.TestCase):
         fresh(balance=2_000, wagered_total=2_100)
         call(S.play_slots, {"bet": 20})
         self.assertEqual(W.rank_of(state())["name"], "Coin Sniffer")
+        self.assertEqual(state()["free_chests"]["noir"], 0)
+        self.assertEqual(state()["rank_best"], 2)
+
+    def test_black_chest_per_tier_never_twice(self):
+        fresh(balance=100_000, wagered_total=W.RANKS[10][1] - 1_000, rank_best=9)
+        call(S.play_slots, {"bet": 1_000})
+        self.assertEqual(state()["free_chests"]["noir"], 1)
+        with W.wallet() as w:
+            w["wagered_total"] = W.RANKS[9][1]
+            w["rank_best"] = 10
+        call(S.play_slots, {"bet": 5_000})
         self.assertEqual(state()["free_chests"]["noir"], 1)
 
 
