@@ -34,24 +34,27 @@ export const JACKPOT_SEED = 5000;
 
 // name, AI points threshold, bonus on AI earnings (%), daily bonus.
 // Ranks follow points earned with the AI, capped per day: they cannot be farmed by replaying games.
+// Each rank asks about 45 % more than the previous one: at the daily cap, 2 days for the first, a year for the last.
 export const RANKS = [
   ["Looser", 0, 0, 150],
-  ["IA-Gambler I", 400, 4, 240],
-  ["IA-Gambler II", 600, 8, 330],
-  ["IA-Gambler III", 900, 12, 420],
-  ["IA-Silver-Gambler I", 1400, 16, 510],
-  ["IA-Silver-Gambler II", 2000, 20, 600],
-  ["IA-Silver-Gambler III", 3100, 24, 690],
-  ["IA-Gold-Gambler I", 4600, 28, 780],
-  ["IA-Gold-Gambler II", 6900, 32, 870],
-  ["IA-Gold-Gambler III", 10000, 36, 960],
-  ["IA-Platinum-Gambler I", 16000, 40, 1050],
-  ["IA-Platinum-Gambler II", 24000, 44, 1140],
-  ["IA-Platinum-Gambler III", 35000, 48, 1230],
-  ["IA-Diamond-Gambler I", 53000, 52, 1320],
-  ["IA-Diamond-Gambler II", 80000, 56, 1410],
-  ["IA-Diamond-Gambler III", 120000, 60, 1500],
+  ["IA-Gambler I", 3000, 4, 240],
+  ["IA-Gambler II", 4500, 8, 330],
+  ["IA-Gambler III", 6500, 12, 420],
+  ["IA-Silver-Gambler I", 9000, 16, 510],
+  ["IA-Silver-Gambler II", 13000, 20, 600],
+  ["IA-Silver-Gambler III", 19000, 24, 690],
+  ["IA-Gold-Gambler I", 28000, 28, 780],
+  ["IA-Gold-Gambler II", 40000, 32, 870],
+  ["IA-Gold-Gambler III", 58000, 36, 960],
+  ["IA-Platinum-Gambler I", 85000, 40, 1050],
+  ["IA-Platinum-Gambler II", 125000, 44, 1140],
+  ["IA-Platinum-Gambler III", 180000, 48, 1230],
+  ["IA-Diamond-Gambler I", 260000, 52, 1320],
+  ["IA-Diamond-Gambler II", 375000, 56, 1410],
+  ["IA-Diamond-Gambler III", 540000, 60, 1500],
 ];
+// thresholds before December 2026, only to know which ranks were already rewarded
+const EASY_RANKS = [0, 400, 600, 900, 1400, 2000, 3100, 4600, 6900, 10000, 16000, 24000, 35000, 53000, 80000, 120000];
 
 export const MISSION_POOL = {
   spins20: ["Spin the slots 20 times", 20, "slots_spin", 150],
@@ -80,6 +83,7 @@ export function defaultWallet() {
     effects: [],
     shop: { day: "", mult: 1 },
     free_chests: { maison: 0, noir: 0 },
+    rank_best: 0, ranks_v2: true,
     jackpot: JACKPOT_SEED,
     missions: { date: "", list: [], bonus_claimed: false },
   };
@@ -95,6 +99,14 @@ export function startWallet() {
 }
 
 export function normalize(w) {
+  // the easy ranks handed out a Black chest every few hours: ranks are recomputed with the hard
+  // thresholds, unopened Black chests are taken back, and the ranks already reached pay nothing again
+  if (!("ranks_v2" in w)) {
+    const xp = w.ai_total || 0;
+    w.rank_best = EASY_RANKS.findLastIndex(x => xp >= x);
+    if (w.free_chests) w.free_chests.noir = 0;
+    w.ranks_v2 = true;
+  }
   const d = defaultWallet();
   for (const k of Object.keys(d)) if (!(k in w)) w[k] = d[k];
   for (const k of ["boosts", "curses"]) for (const [kk, v] of Object.entries(d[k])) if (!(kk in w[k])) w[k][kk] = v;
@@ -252,10 +264,12 @@ export function earn(w, event) {
     w.ai_today += amount;
     const before = rankOf(w).index;
     w.ai_total = (w.ai_total || 0) + amount;
-    if (rankOf(w).index > before) {
-      // each new rank gives a Black chest
+    const now = rankOf(w).index;
+    if (now > before) addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
+    // each rank gives a Black chest, once
+    if (now > (w.rank_best || 0)) {
+      w.rank_best = now;
       w.free_chests.noir = (w.free_chests.noir || 0) + 1;
-      addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
     }
     if (event === "Stop") missionEvent(w, "claude_stop");
     w.balance += amount;

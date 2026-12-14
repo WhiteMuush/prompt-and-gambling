@@ -351,7 +351,7 @@ describe("house", () => {
     fails("shop/buy", { id: "back:noir" });
   });
   test("a chest says how many tokens it gave, so the page can hold them until the reveal", () => {
-    fresh({ balance: 10000, ai_total: 600 });
+    fresh({ balance: 10000, ai_total: 4500 });
     rng.weighted = table => table[2];
     assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 15000);
     rng.weighted = table => table[3];
@@ -363,7 +363,7 @@ describe("house", () => {
     assert.equal(w.free_chests.maison, 0);
   });
   test("a low-balance discount never applies to chests", () => {
-    fresh({ balance: 10000, ai_total: 600, shop: { day: C.today(), mult: 0.5 } });
+    fresh({ balance: 10000, ai_total: 4500, shop: { day: C.today(), mult: 0.5 } });
     rng.weighted = table => table[0];
     call("shop/chest", { chest: "noir" });
     assert.equal(w.balance, 10000 - 6000 + 2000);
@@ -439,7 +439,7 @@ describe("Claude Code earnings", () => {
   });
   test("rank bonus and Claude ×2", () => {
     w.last_daily = C.today();
-    w.ai_total = 8000;
+    w.ai_total = 40000;
     C.earn(w, "Stop");
     assert.equal(w.balance, 33);
     w.boosts.claude_x2_until = t + 600;
@@ -451,10 +451,50 @@ describe("Claude Code earnings", () => {
     w.last_daily = C.today();
     w.wagered_total = 10_000_000;
     assert.equal(C.rankOf(w).name, "Looser");
-    w.ai_total = 390;
+    w.ai_total = 2990;
     C.earn(w, "Stop");
     assert.equal(C.rankOf(w).name, "IA-Gambler I");
     assert.equal(w.free_chests.noir, 1);
+    assert.equal(w.rank_best, 1);
+  });
+  test("ranks are hard: 3,000 to 540,000 AI points, about a year at the daily cap", () => {
+    assert.equal(C.RANKS[1][1], 3000);
+    assert.equal(C.RANKS.at(-1)[1], 540000);
+    for (let i = 1; i < C.RANKS.length; i++) assert.ok(C.RANKS[i][1] > C.RANKS[i - 1][1] * 1.3, C.RANKS[i][0]);
+  });
+  test("a rank already rewarded never gives a black chest again", () => {
+    w.last_daily = C.today();
+    w.rank_best = 4;
+    w.ai_total = 6490;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).index, 3);
+    t += 60;
+    w.ai_total = 8990;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).index, 4);
+    assert.equal(w.free_chests.noir, 0);
+    t += 60;
+    w.ai_total = 12990;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).index, 5);
+    assert.equal(w.free_chests.noir, 1);
+    assert.equal(w.rank_best, 5);
+  });
+  test("wallets from the easy ranks: rank recomputed, unopened black chests removed, once", () => {
+    const old = C.defaultWallet();
+    delete old.ranks_v2;
+    delete old.rank_best;
+    Object.assign(old, { ai_total: 7500, free_chests: { maison: 2, noir: 4 } });
+    C.normalize(old);
+    assert.equal(old.free_chests.noir, 0);
+    assert.equal(old.free_chests.maison, 2);
+    assert.equal(old.rank_best, 8); // IA-Gold-Gambler II with the old thresholds: already rewarded
+    assert.equal(C.rankOf(old).name, "IA-Gambler III");
+    old.free_chests.noir = 1;
+    C.normalize(old);
+    assert.equal(old.free_chests.noir, 1);
+    const fresh = C.normalize(C.defaultWallet());
+    assert.equal(fresh.rank_best, 0);
   });
   test("daily AI earnings cap, reset the next day", () => {
     w.last_daily = C.today();

@@ -47,7 +47,7 @@ The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:
 - daily bonus from 200 to 1,000 depending on your rank;
 - rank bonus on these earnings (up to +50%), doubled with the Claude ×2 boost.
 
-Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned: a 16-step ladder from Looser to IA-Diamond-Gambler III (IA-Gambler, then Silver, Gold, Platinum and Diamond, each in I, II, III; 400 up to 120,000 points), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
+Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned: a 16-step ladder from Looser to IA-Diamond-Gambler III (IA-Gambler, then Silver, Gold, Platinum and Diamond, each in I, II, III; 3,000 up to 540,000 points, about a year at the daily cap), so replaying games cannot farm them. Each rank gives one Black chest, once. The Claude Code status line shows your balance (`statusline.py`).
 
 ## The House
 
