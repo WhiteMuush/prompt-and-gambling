@@ -89,7 +89,8 @@ try {
   // the events above already took the rewards: these fall inside the reward gaps
   await budget("AI event inside the reward gap", 20, () => earn(me.token), { read: 10, written: 0 });
   await req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "start", bet: 10, auto: null } });
-  await budget("crash state", 20, () => req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "state" } }), { read: 5, written: 0 });
+  // the crash point is random: the game may end during these polls, and that one save is due
+  await budget("crash state", 20, () => req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "state" } }), { read: 5, written: 0.15 });
   await budget(`slots spin, ${PLAYERS} players`, 10, () => req("/api/play/slots", { method: "POST", cookie: me.cookie, body: { bet: 10 } }), { read: 12, written: 5 });
   await budget("leaderboard", 10, () => req("/api/board", { cookie: me.cookie }), { read: 3, written: 0 });
 
