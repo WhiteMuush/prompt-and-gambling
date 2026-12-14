@@ -136,6 +136,12 @@ async function handleAdmin(request, env, url) {
   if (url.pathname === "/admin/players" && request.method === "GET") return json(await reg.listPlayers());
   if (url.pathname === "/admin/pot/draw" && request.method === "POST") return json(await lobby(env).drawNow());
   if (url.pathname === "/admin/board" && request.method === "GET") return json(await lobby(env).board());
+  if (url.pathname === "/admin/board/refresh" && request.method === "POST") {
+    const players = (await reg.listPlayers()).filter(p => !p.disabled);
+    const done = [];
+    for (const p of players) done.push(await playerOf(env, p.id).refresh());
+    return json(done.filter(Boolean));
+  }
   if (url.pathname === "/admin/reset" && request.method === "POST") {
     const players = (await reg.listPlayers()).filter(p => !p.disabled);
     const done = [];

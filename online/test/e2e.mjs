@@ -299,6 +299,14 @@ await check("hook flood: only the reward gaps pay", async () => {
   assert.ok(gained <= 2, `gained ${gained}`);
 });
 
+await check("admin: refresh the board, every rank recomputed", async () => {
+  const r = await admin("/admin/board/refresh", {});
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(r.data.some(p => p.pseudo === a && p.rank === "Looser"));
+  const board = await admin("/admin/board");
+  assert.equal(board.data.players.find(p => p.pseudo === a).rank, "Looser");
+});
+
 await check("live leaderboard over WebSocket", async () => {
   const ws = new WebSocket(BASE.replace("http", "ws") + "/api/live", { headers: { Cookie: A.cookie, Origin: BASE } });
   const msgs = [];

@@ -216,6 +216,15 @@ export class Player extends DurableObject {
     this.publish(w, null);
   }
 
+  // the board keeps a copy of the rank: sent again when the ranks change, without waiting for a bet
+  async refresh() {
+    const profile = this.get("profile"), w = this.load();
+    if (!profile) return null;
+    await this.env.LOBBY.getByName("lobby").update(profile.id,
+      { pseudo: profile.pseudo, balance: w.balance, rank: C.rankOf(w).name, biggest_win: w.biggest_win }, null);
+    return { pseudo: profile.pseudo, ...this.summary(w) };
+  }
+
   summary(w = this.load()) {
     return { balance: w.balance, rank: C.rankOf(w).name };
   }
