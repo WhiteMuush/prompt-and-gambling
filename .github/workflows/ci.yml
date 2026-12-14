@@ -51,6 +51,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Game engine tests
         run: npm test
+      # the free tier stops the Durable Objects past 5M rows read a day
+      - name: Durable Objects rows budget
+        run: npm run test:rows
       - name: Syntax check
         run: for f in src/*.js hook/*.js scripts/*.mjs ../static/*.js; do node --check "$f"; done
 

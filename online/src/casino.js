@@ -151,10 +151,12 @@ export function priceMult(w) {
   if (!w.shop || w.shop.day !== day) w.shop = { day, mult: wealthTier(Math.max(0, w.balance)) };
   return w.shop.mult;
 }
-export function scaledPrice(w, price) {
+export function scaledPrice(w, price, floorMult = 0) {
   if (!price) return price;
-  return Math.max(50, Math.round(price * priceMult(w) / 50) * 50);
+  return Math.max(50, Math.round(price * Math.max(floorMult, priceMult(w)) / 50) * 50);
 }
+// a chest pays out close to its base price: the low-balance discount would make it a money printer
+export const chestPrice = (w, price) => scaledPrice(w, price, 1);
 
 // reproducible daily draw: the same missions all day
 function seeded(str) {
@@ -893,7 +895,7 @@ function shopChest(w, body) {
   if ((w.free_chests[kind] || 0) > 0) w.free_chests[kind] -= 1;
   else {
     if (rankOf(w).index < chest.rank) throw new BetError(`Rank ${RANKS[chest.rank][0]} required`);
-    paid = scaledPrice(w, chest.price);
+    paid = chestPrice(w, chest.price);
     stake(w, paid, Infinity);
   }
   const table = chest.table;
@@ -915,7 +917,7 @@ function shopChest(w, body) {
   addHistory(w, "coffre", paid, rkind === "tokens" ? value : 0, label);
   missionEvent(w, "chest_open");
   return {
-    reward: { label, rarity, kind: rkind, item: item ? item.id : null },
+    reward: { label, rarity, kind: rkind, item: item ? item.id : null, amount: !item && rkind === "tokens" ? value : 0 },
     pool: table.map(([, k, v, r]) => ({ label: rewardLabel(k, v), rarity: r })),
     weights: table.map(t => t[0]),
   };

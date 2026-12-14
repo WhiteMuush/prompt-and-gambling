@@ -1,0 +1,17 @@
+// Local only: the budget test runs this copy of the Worker with counted SQL
+{
+  "name": "prompt-and-gambling-rows",
+  "main": "entry.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../../../static", "binding": "ASSETS", "run_worker_first": true },
+  "rules": [{ "type": "Text", "globs": ["**/*.py", "**/hook/*.js"], "fallthrough": false }],
+  "vars": { "SITE_URL": "http://127.0.0.1:8797", "ADMIN_TOKEN": "local-rows-budget-test" },
+  "durable_objects": {
+    "bindings": [
+      { "name": "REGISTRY", "class_name": "Registry" },
+      { "name": "PLAYER", "class_name": "Player" },
+      { "name": "LOBBY", "class_name": "Lobby" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Registry", "Player", "Lobby"] }]
+}

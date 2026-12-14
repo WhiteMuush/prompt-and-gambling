@@ -350,10 +350,35 @@ describe("house", () => {
     call("shop/buy", { id: "back:noir" });
     fails("shop/buy", { id: "back:noir" });
   });
+  test("a chest says how many tokens it gave, so the page can hold them until the reveal", () => {
+    fresh({ balance: 10000, ai_total: 600 });
+    rng.weighted = table => table[2];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 15000);
+    rng.weighted = table => table[3];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 0);
+  });
   test("free chest costs nothing", () => {
     fresh({ balance: 0, free_chests: { maison: 1, noir: 0 } });
     assert.ok(call("shop/chest", { chest: "maison" }).reward.label);
     assert.equal(w.free_chests.maison, 0);
+  });
+  test("a low-balance discount never applies to chests", () => {
+    fresh({ balance: 10000, ai_total: 600, shop: { day: C.today(), mult: 0.5 } });
+    rng.weighted = table => table[0];
+    call("shop/chest", { chest: "noir" });
+    assert.equal(w.balance, 10000 - 6000 + 2000);
+    fresh({ balance: 10000, shop: { day: C.today(), mult: 0.75 } });
+    call("shop/chest", { chest: "maison" });
+    assert.equal(w.balance, 10000 - 1200 + 400);
+  });
+  test("chests return less than their price, boosts counted at shop price and fallbacks included", () => {
+    const shop = Object.fromEntries(C.publicShop().catalog.map(i => [i.id, i.price]));
+    const worth = (kind, v) => kind === "tokens" ? v : kind === "cosmetic" ? 3000 : kind === "exclusive" ? 10000 : shop[kind] * v;
+    for (const c of Object.values(C.CHESTS)) {
+      const tot = c.table.reduce((a, t) => a + t[0], 0);
+      const ev = c.table.reduce((a, t) => a + t[0] * worth(t[1], t[2]), 0) / tot;
+      assert.ok(ev < c.price, `${c.name}: worth ${ev} for ${c.price}`);
+    }
   });
   test("chests return less than their price in tokens", () => {
     for (const c of Object.values(C.CHESTS)) {

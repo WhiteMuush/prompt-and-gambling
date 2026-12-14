@@ -5,6 +5,7 @@ export { Registry } from "./registry.js";
 export { Player } from "./player.js";
 export { Lobby } from "./lobby.js";
 import { SESSION_TTL } from "./registry.js";
+import { siteOrigin, canonicalRedirect } from "./site.js";
 
 const COOKIE = "__Host-casino";
 const MAX_BODY = 16 * 1024;
@@ -117,7 +118,7 @@ async function invite(env, url, label, admin = false, uses = 1) {
   const code = token();
   const { expires } = await registry(env).createInvite(await sha256(code), String(label || "").slice(0, 60), admin, uses);
   // the code travels in the fragment (#): it never shows up in any server log
-  return { url: `${url.origin}/#join=${code}`, expires };
+  return { url: `${siteOrigin(env, url)}/#join=${code}`, expires };
 }
 
 async function handleAdmin(request, env, url) {
@@ -144,6 +145,13 @@ async function handleAdmin(request, env, url) {
   }
   const lg = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/ledger$/);
   if (lg && request.method === "GET") return json(await playerOf(env, lg[1]).ledger(500));
+  const bal = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/balance$/);
+  if (bal && request.method === "POST") {
+    const { balance } = await readJson(request);
+    if (!Number.isSafeInteger(balance) || balance < 0 || balance > 1e9) return fail(400, "Balance: a whole number from 0 to 1,000,000,000");
+    if (!(await reg.listPlayers()).some(p => p.id === bal[1])) return fail(404, "Unknown player");
+    return json(await playerOf(env, bal[1]).setBalance(balance));
+  }
   const pw = url.pathname.match(/^\/admin\/players\/([a-f0-9-]{36})\/password$/);
   if (pw && request.method === "POST") {
     const temp = token().slice(0, 12);
@@ -290,11 +298,13 @@ async function handleApi(request, env, url) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const moved = canonicalRedirect(request, env);
+    if (moved) return secure(moved);
     try {
       if (url.pathname.startsWith("/api/")) return secure(await handleApi(request, env, url));
       if (url.pathname.startsWith("/admin/")) return secure(await handleAdmin(request, env, url));
       if (url.pathname === "/hook.py") {
-        return secure(new Response(hookScript.replaceAll("__SERVER_URL__", url.origin), {
+        return secure(new Response(hookScript.replaceAll("__SERVER_URL__", siteOrigin(env, url)), {
           headers: { "Content-Type": "text/x-python; charset=utf-8", "Cache-Control": "no-cache" },
         }));
       }

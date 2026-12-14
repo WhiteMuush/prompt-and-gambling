@@ -89,6 +89,18 @@ await check("start with 0 tokens and 5 free spins, admin season reset", async ()
   await req("/api/earn", { method: "POST", origin: null, body: { event: "PostToolUse", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
 });
 
+await check("admin sets a balance, logged in the ledger", async () => {
+  const { cookie } = await newPlayer(`Bal${uniq()}`);
+  const me = (await req("/api/me", { cookie })).data.pseudo;
+  const id = (await admin("/admin/players")).data.find(p => p.pseudo === me).id;
+  for (const balance of [-1, 1.5, "900", 1e10]) assert.equal((await admin(`/admin/players/${id}/balance`, { balance })).status, 400);
+  const r = await admin(`/admin/players/${id}/balance`, { balance: 900 });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.balance, 900);
+  assert.equal((await req("/api/wallet", { cookie })).data.balance, 900);
+  assert.ok((await admin(`/admin/players/${id}/ledger`)).data.some(l => l.kind === "admin" && l.balance === 900));
+});
+
 await check("group invite: several sign-ups, then closed", async () => {
   const inv = await admin("/admin/invites", { label: "team", uses: 2 });
   const join = pseudo => req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo, password: PW } });
