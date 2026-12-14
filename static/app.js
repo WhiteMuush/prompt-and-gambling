@@ -134,8 +134,13 @@ function celebrate(amount, level, text, extra = "") {
     { opacity: 0, transform: "translate(-50%,-90%) scale(1)" },
   ], { duration: level > 2 ? 4200 : level > 1 ? 2600 : 1600, easing: "cubic-bezier(.22,1,.36,1)" }).onfinish = () => big.remove();
   if (level < 2) return;
+  confetti(level > 2 ? 120 : 50);
+}
+
+function confetti(count) {
+  if (REDUCE) return;
+  const fx = $("#fx");
   const glyphs = ["♥", "♦", "♣", "♠", "✻", "7"];
-  const count = level > 2 ? 120 : level > 1 ? 50 : 0;
   for (let i = 0; i < count; i++) {
     const s = document.createElement("span");
     s.className = "confetti" + (Math.random() < .45 ? " red" : "");
@@ -476,6 +481,8 @@ function paintChips() {
     $("#roulette-chips").innerHTML = CHIP_BASE.map((v, i) => `<button class="chip${i === chipIdx ? " sel" : ""}" data-i="${i}" data-v="${v * f}">${short(v * f)}</button>`).join("");
   }
   $("#roulette-min").textContent = fmt(minBet());
+  // a bet left below the minimum after the balance grew is raised to it, unless a round is in play
+  if (!busy) for (const i of $$(".betbox input")) if ((parseInt(i.value) || 0) < minBet()) i.value = minBet();
 }
 paintChips();
 $("#roulette-chips").onclick = e => {
@@ -983,6 +990,28 @@ function claimable(w) {
   return { missions: m + bonus, chests };
 }
 
+// a rank name styled by its tier: dull at the bottom, MEGA EPIC at the top
+const rankIdx = name => SHOP ? SHOP.ranks.findIndex(r => r.name === name) : -1;
+const rankName = (name, i = rankIdx(name)) => i < 0 ? esc(name) : `<span class="rk t${Math.floor(i / 10)}${i === 99 ? " r99" : ""}">${esc(name)}</span>`;
+const rankThemes = (from, to) => SHOP ? SHOP.catalog.filter(it => it.unlock !== undefined && it.unlock > from && it.unlock <= to) : [];
+
+function rankUp(from, to) {
+  if (REDUCE || !SHOP) return;
+  const tier = Math.floor(to / 10), gifts = rankThemes(from, to);
+  const show = document.createElement("div");
+  show.className = "rankup" + (tier >= 3 ? " big" : "") + (tier >= 6 ? " epic" : "") + (tier >= 8 ? " mega" : "");
+  const label = to === 99 ? "THE FINAL RANK" : tier >= 8 ? "MEGA EPIC RANK" : tier >= 6 ? "Epic rank" : tier >= 3 ? "Rank up" : "New rank";
+  show.innerHTML = `${tier >= 5 ? `<div class="flash"></div>` : ""}<div class="lbl">${label}</div>${rankName(SHOP.ranks[to].name, to)}
+    ${gifts.length ? `<div class="gift">Theme unlocked: ${gifts.map(g => esc(g.name)).join(", ")}</div>` : ""}`;
+  document.body.append(show);
+  if (tier >= 8) { document.body.classList.add("ru-quake"); setTimeout(() => document.body.classList.remove("ru-quake"), 1600); }
+  if (tier >= 2) confetti(tier >= 6 ? 120 : 50);
+  if (tier >= 8) setTimeout(() => confetti(160), 1200);
+  if (typeof sfx !== "undefined") sfx.win(tier >= 5);
+  const stay = [2200, 2400, 2800, 3200, 3600, 4000, 4600, 5200, 6000, 7000][tier];
+  setTimeout(() => { show.classList.add("out"); setTimeout(() => show.remove(), 600); }, stay);
+}
+
 function applyWallet(w) {
   W = w;
   applyTheme(w.equipped.theme);
@@ -1004,8 +1033,8 @@ function applyWallet(w) {
   setBadge("#badge-maison", c.missions + c.chests);
 
   if (prevRank !== null && r.index > prevRank) {
-    celebrate(0, 2, `Rank ${r.name}`);
-    toast(`<b>Rank ${r.name}</b> free black chest`);
+    rankUp(prevRank, r.index);
+    toast(`<b>Rank ${esc(r.name)}</b> free black chest`);
   }
   prevRank = r.index;
   const done = w.missions.filter(x => x.progress >= x.target).map(x => x.id);
@@ -1022,6 +1051,7 @@ function itemState(it) {
   const owned = W.owned.includes(it.id);
   const cat = it.id.split(":")[0], name = it.id.split(":")[1];
   if (it.cat !== "boost" && owned) return W.equipped[cat] === name ? ["Equipped", "equipped", true] : ["Equip", "equip", false];
+  if (it.unlock !== undefined) return [`Rank ${SHOP.ranks[it.unlock].name}`, "locked", true];
   if (it.price === null) return ["Chest only", "", true];
   if (W.rank.index < it.rank) return [`Rank ${SHOP.ranks[it.rank].name}`, "locked", true];
   const p = priceOf(it.price);
@@ -1084,10 +1114,18 @@ function renderPane() {
   } else if (pane === "compte") {
     renderAccount(el);
   } else {
-    el.innerHTML = `<ol class="ranks">${SHOP.ranks.map((r, i) => `
-      <li class="${i === W.rank.index ? "current" : i < W.rank.index ? "past" : ""}"><span class="rk">${r.name}</span>
-        <span class="muted">${i ? fmt(r.at) + (SHOP.rank_basis === "earned" ? " AI points" : " wagered") : "Start"}</span><span>AI +${r.claude_bonus}%</span>
-        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} ${SHOP.rank_basis === "earned" ? "more AI points" : "more to wager"} for ${W.rank.next}</span></div>` : ""}</li>`).join("")}</ol>`;
+    const unit = SHOP.rank_basis === "earned" ? " AI points" : " wagered";
+    const gift = Object.fromEntries(SHOP.catalog.filter(it => it.unlock !== undefined).map(it => [it.unlock, it]));
+    el.innerHTML = `<ol class="ranks">${SHOP.ranks.map((r, i) => {
+      const g = gift[i], cls = i === W.rank.index ? "current" : i < W.rank.index ? "past" : "locked";
+      const head = i % 10 ? "" : `<li class="tier-head"><span>${esc((SHOP.tiers || [])[r.tier] || "")} tier</span><span>${i}–${i + 9}</span></li>`;
+      return `${head}<li class="${cls}${g ? " unlock" : ""}">${rankName(r.name, i)}
+        <span class="muted">${i ? fmt(r.at) + unit : "Start"}</span>
+        ${g ? `<span class="reward" data-theme-preview="${g.id.split(":")[1]}"><i></i>${esc(g.name)} theme</span>` : `<span>AI +${r.claude_bonus}%</span>`}
+        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} ${SHOP.rank_basis === "earned" ? "more AI points" : "more to wager"} for ${esc(W.rank.next)}</span></div>` : ""}</li>`;
+    }).join("")}</ol>`;
+    // centre the current rank inside the list only, never scroll the page around it
+    requestAnimationFrame(() => { const ol = $(".ranks", el), cur = $("li.current", ol); if (cur) ol.scrollTop = cur.offsetTop - ol.clientHeight / 2 + cur.offsetHeight / 2; });
   }
 }
 
@@ -1319,7 +1357,7 @@ const curseRivals = () => ONLINE ? (BOARD?.players || []).filter(p => !ME || p.i
 function renderBoard(b) {
   BOARD = b;
   $("#lboard").innerHTML = b.players.map((p, i) => `<li class="${ME && p.id === ME.id ? "me" : ""}">
-    <span class="pos">${i + 1}</span><span class="who"><b>${esc(p.pseudo)}</b><span class="muted">${esc(p.rank)}</span></span>
+    <span class="pos">${i + 1}</span><span class="who"><b>${esc(p.pseudo)}</b><span class="muted">${rankName(p.rank)}</span></span>
     <span class="bal">${fmt(p.balance)}</span></li>`).join("");
   $("#feed").innerHTML = b.feed.length ? b.feed.map(f => `<li><b>${esc(f.pseudo)}</b> +${fmt(f.amount)} ${GAME_NAME[f.game] || ""}
     <span class="muted">${new Date(f.ts * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></li>`).join("")

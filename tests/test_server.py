@@ -1,5 +1,6 @@
 """Casino tests on a throwaway wallet : python3 -m unittest discover tests"""
 import importlib
+import json
 import os
 import sys
 import tempfile
@@ -162,7 +163,13 @@ class House(unittest.TestCase):
 
     def test_rank_required(self):
         with self.assertRaises(S.BetError):
-            call(S.shop_buy, {"id": "theme:tapis"})
+            call(S.shop_buy, {"id": "back:etoile"})
+
+    def test_rank_themes_not_for_sale(self):
+        fresh(balance=1_000_000)
+        for tid in ("theme:minuit", "theme:legende"):
+            with self.assertRaises(S.BetError):
+                call(S.shop_buy, {"id": tid})
 
     def test_cosmetic_not_bought_twice(self):
         call(S.shop_buy, {"id": "back:noir"})
@@ -204,8 +211,38 @@ class House(unittest.TestCase):
             call(S.missions_claim, {"id": mid})
 
     def test_ranks(self):
-        fresh(wagered_total=25_000)
-        self.assertEqual(W.rank_of(state())["name"], "IA-Silver-Gambler III")
+        self.assertEqual(len(W.RANKS), 100)
+        self.assertEqual(W.RANKS[0][0], "Looser")
+        self.assertEqual(W.RANKS[99][0], "The House Itself")
+        self.assertTrue(all(W.RANKS[i][1] > W.RANKS[i - 1][1] for i in range(1, 100)))
+        fresh(wagered_total=W.RANKS[42][1])
+        r = W.rank_of(state())
+        self.assertEqual((r["index"], r["tier"]), (42, 4))
+
+    def test_rank_gives_its_themes(self):
+        fresh(wagered_total=W.RANKS[30][1])
+        owned = state()["owned"]
+        for tid in ("theme:minuit", "theme:cuivre", "theme:tapis", "theme:velours"):
+            self.assertIn(tid, owned)
+        self.assertNotIn("theme:platine", owned)
+
+    def test_theme_unlocked_on_rank_up(self):
+        fresh(balance=100_000, wagered_total=W.RANKS[10][1] - 1000)
+        self.assertNotIn("theme:cuivre", state()["owned"])
+        call(S.play_slots, {"bet": 1000})
+        self.assertIn("theme:cuivre", state()["owned"])
+        self.assertTrue(any(e["label"] == "Theme unlocked, Copper" for e in state()["events"]))
+
+    def test_bought_themes_kept_and_refunded_once(self):
+        fresh()
+        raw = json.loads(W.WALLET.read_text())
+        raw.pop("rank_themes", None)
+        raw["balance"] = 0
+        raw["owned"] += ["theme:minuit", "theme:velours"]
+        W.WALLET.write_text(json.dumps(raw))
+        self.assertEqual(state()["balance"], 30_000)
+        self.assertIn("theme:velours", state()["owned"])
+        self.assertEqual(state()["balance"], 30_000)
 
 
 if __name__ == "__main__":
@@ -285,9 +322,9 @@ class Rewards(unittest.TestCase):
         self.assertEqual(state()["free_chests"]["maison"], 1)
 
     def test_new_rank_gives_black_chest(self):
-        fresh(balance=2_000, wagered_total=3_290)
+        fresh(balance=2_000, wagered_total=2_100)
         call(S.play_slots, {"bet": 20})
-        self.assertEqual(W.rank_of(state())["name"], "IA-Gambler II")
+        self.assertEqual(W.rank_of(state())["name"], "Coin Sniffer")
         self.assertEqual(state()["free_chests"]["noir"], 1)
 
 

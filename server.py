@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 import math  # noqa: E402
 import time  # noqa: E402
 from wallet import (wallet, add_history, add_event, rank_of, ensure_missions,  # noqa: E402
-                    mission_event, MISSION_POOL, JACKPOT_SEED, RANKS,
+                    mission_event, MISSION_POOL, JACKPOT_SEED, RANKS, RANK_THEMES, TIERS,
                     EXTRA, EFFECT_ITEMS, live_effects, add_effect,
                     price_mult, scaled_price)
 
@@ -536,10 +536,7 @@ CATALOG = [
     {"id": "curse:pickpocket", "cat": "curse", "name": "Pickpocket", "desc": "Steal 10% of their tokens, up to 5,000.", "price": 15000, "rank": 2},
     # themes: they only change colors
     {"id": "theme:papier", "cat": "theme", "name": "Classic", "desc": "Light or dark, your choice.", "price": 0, "rank": 0},
-    {"id": "theme:minuit", "cat": "theme", "name": "Midnight", "desc": "", "price": 5000, "rank": 0},
-    {"id": "theme:tapis", "cat": "theme", "name": "Felt", "desc": "The green of the private tables.", "price": 8000, "rank": 1},
-    {"id": "theme:cuivre", "cat": "theme", "name": "Copper", "desc": "", "price": 12000, "rank": 1},
-    {"id": "theme:velours", "cat": "theme", "name": "Velvet", "desc": "", "price": 25000, "rank": 2},
+    *RANK_THEMES,
     {"id": "theme:or", "cat": "theme", "name": "Gold", "desc": "Only in chests.", "price": None, "rank": 0},
     # card backs
     {"id": "back:bordeaux", "cat": "back", "name": "House", "desc": "Follows the theme.", "price": 0, "rank": 0},
@@ -770,7 +767,9 @@ def public_shop():
             "chests": {k: {"name": c["name"], "price": c["price"], "rank": c["rank"],
                            "odds": rarity_odds(c["table"])}
                        for k, c in CHESTS.items()},
-            "ranks": [{"name": r[0], "at": r[1], "claude_bonus": r[2], "daily": r[3]} for r in RANKS]}
+            "tiers": TIERS,
+            "ranks": [{"name": r[0], "at": r[1], "claude_bonus": r[2], "daily": r[3], "tier": i // 10}
+                      for i, r in enumerate(RANKS)]}
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):

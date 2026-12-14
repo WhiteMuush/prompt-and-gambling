@@ -53,14 +53,14 @@ Online the pace is strict, and enforced by the server: +25 for a reply (at most 
 
 ## The House
 
-- Ranks by total amount bet: a 16-step ladder from Looser to IA-Diamond-Gambler III (2,000 up to 2,000,000 wagered). Each new rank gives a Black chest.
+- Ranks: 100 of them in 10 tiers (Dirt, Bronze, Silver, Gold, Platinum, Ruby, Sapphire, Emerald, Diamond, Mythic), from Looser to The House Itself. Locally they follow the total amount bet (1,000 up to 500,000,000), online the points earned with your AI (200 up to 750,000). The list lives in `shared/ranks.json`. Each new rank gives a Black chest, and the higher the tier, the louder the rank name and its rank-up show.
 - Shop: free spins (10 or 50), lucky charm, roulette insurance, Claude ×2.
 - 25 boosts and 25 curses driven by one shared engine (shared/items.json): boosts raise a win or soften a loss; curses shave another player's win, lock a game, burn or steal tokens, or dress up their screen. Anything touching another player's AI points costs a million and needs a ticked "I alone am responsible" box.
 - The shop scales to your own wealth, a snapshot taken once a day: a casual balance pays the base price, a rich one pays up to double, a broke one gets a discount.
 - Curses, online only, cast on another player from the leaderboard: Black cat (next 5 slots wins halved), Rain cloud (rain on their screen for an hour), Freeze (no AI earnings for an hour), Pickpocket (steal 10%, up to 5,000). Always pricier than what they can take, and nothing blocks them.
 - Chests: one free House chest every day, odds shown by rarity.
 - Daily missions: 4 drawn every morning, a free chest when all are claimed.
-- Themes and card backs: they only change colors.
+- Themes come with ranks, never from the shop: Midnight at rank 5, then one per tier (Copper, Felt, Velvet, Platinum, Ruby, Sapphire, Emerald, Diamond, Mythic) and The House at rank 99. The last ones have living backgrounds. Gold stays a chest exclusive. Card backs are still sold and only change colors.
 
 ## Keyboard
 

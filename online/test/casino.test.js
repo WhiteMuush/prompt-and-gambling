@@ -113,10 +113,8 @@ describe("slots", () => {
     fresh({ balance: 100000, _betcap: 100 });
     assert.equal(C.minBet(w), 100);
   });
-  test("shop prices above the maximum bet still work", () => {
+  test("shop prices above 5,000 still work", () => {
     fresh({ balance: 100000, wagered_total: 0, ai_total: 25000 });
-    call("shop/buy", { id: "theme:tapis" });
-    assert.ok(w.owned.includes("theme:tapis"));
     call("shop/chest", { chest: "noir" });
     assert.equal(w.history.at(-1).bet, 6000);
   });
@@ -421,21 +419,21 @@ describe("Claude Code earnings", () => {
   });
   test("rank bonus and Claude ×2", () => {
     w.last_daily = C.today();
-    w.ai_total = 8000;
+    w.ai_total = 14600; // Gold Novice, rank 30: +22%
     C.earn(w, "Stop");
-    assert.equal(w.balance, 33);
+    assert.equal(w.balance, 30);
     w.boosts.claude_x2_until = t + 600;
     t += 60;
     C.earn(w, "Stop");
-    assert.equal(w.balance, 33 + 66);
+    assert.equal(w.balance, 30 + 60);
   });
   test("ranks follow AI points, not bets, and a new rank gives a black chest", () => {
     w.last_daily = C.today();
     w.wagered_total = 10_000_000;
     assert.equal(C.rankOf(w).name, "Looser");
-    w.ai_total = 390;
+    w.ai_total = 400;
     C.earn(w, "Stop");
-    assert.equal(C.rankOf(w).name, "IA-Gambler I");
+    assert.equal(C.rankOf(w).name, "Coin Sniffer");
     assert.equal(w.free_chests.noir, 1);
   });
   test("daily AI earnings cap, reset the next day", () => {
@@ -463,6 +461,46 @@ describe("weekly pot schedule", () => {
     assert.ok(!depositsOpen(Date.parse("2026-12-11T14:59:00Z"), draw));  // 15:59 Paris
     const after = Date.parse("2026-12-11T15:00:01Z");
     assert.ok(depositsOpen(after, nextDraw(after)));
+  });
+});
+
+describe("100 ranks, themes unlocked by rank", () => {
+  test("a hundred ranks, each harder than the last, from Looser to The House Itself", () => {
+    assert.equal(C.RANKS.length, 100);
+    assert.equal(C.RANKS[0][0], "Looser");
+    assert.equal(C.RANKS[99][0], "The House Itself");
+    for (let i = 1; i < 100; i++) assert.ok(C.RANKS[i][1] > C.RANKS[i - 1][1]);
+    assert.equal(C.rankOf({ ai_total: 0 }).tier, 0);
+    assert.equal(C.rankOf({ ai_total: 1e9 }).tier, 9);
+  });
+  test("reaching a rank gives its theme for free", () => {
+    fresh({ ai_total: C.RANKS[10][1] - 1, last_daily: C.today(), rank_themes: true });
+    C.normalize(w);
+    assert.ok(!w.owned.includes("theme:cuivre"));
+    C.earn(w, "Stop");
+    assert.ok(w.owned.includes("theme:cuivre"));
+    assert.ok(w.events.some(e => e.label === "Theme unlocked, Copper"));
+  });
+  test("normalize gives every theme up to the current rank", () => {
+    const n = C.normalize({ ...C.defaultWallet(), ai_total: C.RANKS[30][1] });
+    for (const id of ["theme:minuit", "theme:cuivre", "theme:tapis", "theme:velours"]) assert.ok(n.owned.includes(id), id);
+    assert.ok(!n.owned.includes("theme:platine"));
+  });
+  test("rank themes are not for sale", () => {
+    fresh({ balance: 1e6, ai_total: 0 });
+    fails("shop/buy", { id: "theme:minuit" });
+    fails("shop/buy", { id: "theme:legende" });
+  });
+  test("themes bought before are kept and refunded once", () => {
+    const old = { ...C.defaultWallet(), balance: 0, owned: ["theme:papier", "back:bordeaux", "theme:minuit", "theme:velours"] };
+    delete old.rank_themes;
+    const n = C.normalize(old);
+    assert.equal(n.balance, 5000 + 25000);
+    assert.ok(n.owned.includes("theme:minuit") && n.owned.includes("theme:velours"));
+    assert.equal(C.normalize(n).balance, 30000);
+  });
+  test("new wallets get no refund", () => {
+    assert.equal(C.normalize(C.defaultWallet()).balance, C.START_BALANCE);
   });
 });
 

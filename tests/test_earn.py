@@ -43,9 +43,9 @@ class Earn(unittest.TestCase):
         self.assertEqual(self.wallet()["balance"], 5)
 
     def test_rank_bonus(self):
-        self.seed(balance=0, wagered_total=25_000)
+        self.seed(balance=0, wagered_total=711_000)  # Platinum Cadet, rank 40: +30%
         self.hook({"hook_event_name": "Stop"})
-        self.assertEqual(self.wallet()["balance"], 31)
+        self.assertEqual(self.wallet()["balance"], 32)
 
     def test_claude_x2(self):
         self.seed(balance=0)

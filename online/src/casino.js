@@ -2,6 +2,7 @@
 // Every function works on an in-memory wallet `w`; storage lives elsewhere.
 import { rng } from "./rng.js";
 import EXTRA from "../../shared/items.json" with { type: "json" };
+import LADDER from "../../shared/ranks.json" with { type: "json" };
 
 export class BetError extends Error {}
 
@@ -32,26 +33,10 @@ export function today(ts = deps.now()) {
 export const START_BALANCE = 1000;
 export const JACKPOT_SEED = 5000;
 
-// name, AI points threshold, bonus on AI earnings (%), daily bonus.
+// name, AI points threshold, bonus on AI earnings (%), daily bonus. 100 ranks in 10 tiers, from shared/ranks.json.
 // Ranks follow points earned with the AI, capped per day: they cannot be farmed by replaying games.
-export const RANKS = [
-  ["Looser", 0, 0, 150],
-  ["IA-Gambler I", 400, 4, 240],
-  ["IA-Gambler II", 600, 8, 330],
-  ["IA-Gambler III", 900, 12, 420],
-  ["IA-Silver-Gambler I", 1400, 16, 510],
-  ["IA-Silver-Gambler II", 2000, 20, 600],
-  ["IA-Silver-Gambler III", 3100, 24, 690],
-  ["IA-Gold-Gambler I", 4600, 28, 780],
-  ["IA-Gold-Gambler II", 6900, 32, 870],
-  ["IA-Gold-Gambler III", 10000, 36, 960],
-  ["IA-Platinum-Gambler I", 16000, 40, 1050],
-  ["IA-Platinum-Gambler II", 24000, 44, 1140],
-  ["IA-Platinum-Gambler III", 35000, 48, 1230],
-  ["IA-Diamond-Gambler I", 53000, 52, 1320],
-  ["IA-Diamond-Gambler II", 80000, 56, 1410],
-  ["IA-Diamond-Gambler III", 120000, 60, 1500],
-];
+export const RANKS = LADDER.ranks.map(r => [r.name, r.ai, r.claude_bonus, r.daily]);
+export const TIERS = LADDER.tiers;
 
 export const MISSION_POOL = {
   spins20: ["Spin the slots 20 times", 20, "slots_spin", 150],
@@ -82,6 +67,7 @@ export function defaultWallet() {
     free_chests: { maison: 0, noir: 0 },
     jackpot: JACKPOT_SEED,
     missions: { date: "", list: [], bonus_claimed: false },
+    rank_themes: true,
   };
 }
 
@@ -95,6 +81,7 @@ export function startWallet() {
 }
 
 export function normalize(w) {
+  const legacy = !("rank_themes" in w);
   const d = defaultWallet();
   for (const k of Object.keys(d)) if (!(k in w)) w[k] = d[k];
   for (const k of ["boosts", "curses"]) for (const [kk, v] of Object.entries(d[k])) if (!(kk in w[k])) w[k][kk] = v;
@@ -106,7 +93,27 @@ export function normalize(w) {
     addEvent(w, price, `${name} theme refunded: it is free now`, "shop");
   }
   if (["nuit", "bordeaux"].includes(w.equipped.theme)) w.equipped.theme = "papier";
+  // themes moved from the shop to the rank ladder: whoever bought one keeps it and gets the price back, once
+  if (legacy) {
+    for (const [id, price] of Object.entries(BOUGHT_THEMES)) {
+      if (!w.owned.includes(id)) continue;
+      w.balance += price;
+      addEvent(w, price, `${ITEMS[id].name} theme refunded: it comes with your rank now`, "shop");
+    }
+    w.rank_themes = true;
+  }
+  unlockThemes(w, false);
   return w;
+}
+
+// gives every theme the current rank has reached; announce = a line in the events for each new one
+export function unlockThemes(w, announce = true) {
+  const idx = rankOf(w).index;
+  for (const it of CATALOG) {
+    if (it.unlock === undefined || it.unlock > idx || w.owned.includes(it.id)) continue;
+    w.owned.push(it.id);
+    if (announce) addEvent(w, 0, `Theme unlocked, ${it.name}`, "rank");
+  }
 }
 
 export function addEvent(w, amount, label, source = "claude") {
@@ -122,7 +129,7 @@ export function rankOf(w) {
   const [name, base, claude_bonus, daily] = RANKS[idx];
   const nxt = RANKS[idx + 1] || null;
   const progress = nxt ? (xp - base) / (nxt[1] - base) : 1;
-  return { index: idx, name, claude_bonus, daily, next: nxt ? nxt[0] : null, next_at: nxt ? nxt[1] : null,
+  return { index: idx, name, tier: floor(idx / 10), claude_bonus, daily, next: nxt ? nxt[0] : null, next_at: nxt ? nxt[1] : null,
     xp, progress: round(progress, 4) };
 }
 
@@ -269,6 +276,7 @@ export function earn(w, event) {
       // each new rank gives a Black chest
       w.free_chests.noir = (w.free_chests.noir || 0) + 1;
       addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
+      unlockThemes(w);
     }
     if (event === "Stop") missionEvent(w, "claude_stop");
     w.balance += amount;
@@ -710,6 +718,15 @@ export const GAMES = { slots: playSlots, roulette: playRoulette, blackjack: play
 
 /* ================= La Maison ================= */
 
+// one theme per tier, free at its rank, never sold
+export const RANK_THEMES = [
+  ["minuit", "Midnight", 5, ""], ["cuivre", "Copper", 10, "Bronze tier."], ["tapis", "Felt", 20, "The green of the private tables."],
+  ["velours", "Velvet", 30, ""], ["platine", "Platinum", 40, "Cold metal, sharp light."], ["rubis", "Ruby", 50, "Blood red, slowly glowing."],
+  ["saphir", "Sapphire", 60, "The deep sea, waves of light."], ["emeraude", "Emerald", 70, "A living green aura."],
+  ["diamant", "Diamond", 80, "Ice and sparkles."], ["mythe", "Mythic", 90, "A sky full of moving stars."],
+  ["legende", "The House", 99, "For the one who became the casino."],
+].map(([id, name, unlock, desc]) => ({ id: `theme:${id}`, cat: "theme", name, desc, price: null, rank: 0, unlock }));
+
 export const CATALOG = [
   { id: "free10", cat: "boost", name: "Ten free spins", desc: "Ten 25-token spins on the slots, on the house.", price: 600, rank: 0 },
   { id: "lucky", cat: "boost", name: "Lucky charm", desc: "Your next paid slots win is doubled, up to +600.", price: 900, rank: 0 },
@@ -721,10 +738,7 @@ export const CATALOG = [
   { id: "curse:freeze", cat: "curse", name: "Freeze", desc: "Their AI earns nothing for an hour.", price: 1000000, rank: 1, online: true, consent: true },
   { id: "curse:pickpocket", cat: "curse", name: "Pickpocket", desc: "Steal 10% of their tokens, up to 5,000.", price: 15000, rank: 2, online: true },
   { id: "theme:papier", cat: "theme", name: "Classic", desc: "Light or dark, your choice.", price: 0, rank: 0 },
-  { id: "theme:minuit", cat: "theme", name: "Midnight", desc: "", price: 5000, rank: 0 },
-  { id: "theme:tapis", cat: "theme", name: "Felt", desc: "The green of the private tables.", price: 8000, rank: 1 },
-  { id: "theme:cuivre", cat: "theme", name: "Copper", desc: "", price: 12000, rank: 1 },
-  { id: "theme:velours", cat: "theme", name: "Velvet", desc: "", price: 25000, rank: 2 },
+  ...RANK_THEMES,
   { id: "theme:or", cat: "theme", name: "Gold", desc: "Only in chests.", price: null, rank: 0 },
   { id: "back:bordeaux", cat: "back", name: "House", desc: "Follows the theme.", price: 0, rank: 0 },
   { id: "back:noir", cat: "back", name: "Black", desc: "Sober, almost threatening.", price: 1500, rank: 0 },
@@ -737,6 +751,8 @@ export const CATALOG = [
 CATALOG.push(...EXTRA.boosts.map(i => ({ ...i, cat: "boost" })), ...EXTRA.curses.map(i => ({ ...i, cat: "curse", online: true })));
 const ITEMS = Object.fromEntries(CATALOG.map(i => [i.id, i]));
 const EXCLUSIVES = ["theme:or", "back:or"];
+// what the four shop themes cost before they moved to the ladder
+const BOUGHT_THEMES = { "theme:minuit": 5000, "theme:tapis": 8000, "theme:cuivre": 12000, "theme:velours": 25000 };
 
 export const CHESTS = {
   maison: { name: "House chest", price: 1200, rank: 0, table: [
@@ -994,7 +1010,8 @@ export function publicShop() {
     catalog: CATALOG,
     chests: Object.fromEntries(Object.entries(CHESTS).map(([k, c]) => [k, { name: c.name, price: c.price, rank: c.rank, odds: odds(c.table) }])),
     rank_basis: "earned",
-    ranks: RANKS.map(([name, at, claude_bonus, daily]) => ({ name, at, claude_bonus, daily })),
+    tiers: TIERS,
+    ranks: RANKS.map(([name, at, claude_bonus, daily], i) => ({ name, at, claude_bonus, daily, tier: floor(i / 10) })),
   };
 }
 
