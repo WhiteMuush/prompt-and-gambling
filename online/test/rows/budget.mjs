@@ -86,7 +86,8 @@ try {
   for (let i = 0; i < 60; i++) await earn(me.token);
 
   await budget("wallet poll", 20, () => req("/api/wallet?since=0", { cookie: me.cookie }), { read: 4, written: 1 });
-  await budget("AI event (hook)", 20, () => earn(me.token), { read: 10, written: 5 });
+  // the events above already took the rewards: these fall inside the reward gaps
+  await budget("AI event inside the reward gap", 20, () => earn(me.token), { read: 10, written: 0 });
   await req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "start", bet: 10, auto: null } });
   await budget("crash state", 20, () => req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "state" } }), { read: 5, written: 0 });
   await budget(`slots spin, ${PLAYERS} players`, 10, () => req("/api/play/slots", { method: "POST", cookie: me.cookie, body: { bet: 10 } }), { read: 12, written: 5 });

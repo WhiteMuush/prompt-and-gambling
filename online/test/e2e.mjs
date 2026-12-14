@@ -288,14 +288,15 @@ await check("hook token: Claude Code and OpenCode earnings", async () => {
   hookToken = t2;
 });
 
-await check("hourly earnings cap", async () => {
+await check("hook flood: only the reward gaps pay", async () => {
   const earn = () => req("/api/earn", { method: "POST", origin: null, body: { event: "PostToolUse", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${hookToken}` } });
-  let capped = false;
-  for (let i = 0; i < 420 && !capped; i += 10) {
+  let gained = 0;
+  for (let i = 0; i < 50; i += 10) {
     const rs = await Promise.all(Array.from({ length: 10 }, earn));
-    capped = rs.some(r => r.data.capped);
+    for (const r of rs) { assert.equal(r.status, 200); gained += r.data.gained || 0; }
   }
-  assert.ok(capped);
+  // one tool reward per 30 s at most, whatever the number of events
+  assert.ok(gained <= 2, `gained ${gained}`);
 });
 
 await check("live leaderboard over WebSocket", async () => {
