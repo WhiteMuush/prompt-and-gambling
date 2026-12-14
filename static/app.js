@@ -84,6 +84,7 @@ function toast(html, err = false) {
 function setBalance(v) {
   const el = $("#balance"), from = shown, start = performance.now();
   balance = v;
+  paintChips();
   if (v > from) { el.parentElement.classList.add("up"); setTimeout(() => el.parentElement.classList.remove("up"), 900); }
   const step = now => {
     const k = REDUCE ? 1 : Math.min(1, (now - start) / 700);
@@ -151,6 +152,9 @@ function celebrate(amount, level, text, extra = "") {
   }
 }
 
+// mirrors the server: an opening bet is at least 1% of the balance
+const minBet = () => Math.max(1, Math.floor(Math.max(0, balance || 0) / 100));
+
 function betbox(name, def) {
   const box = $(`.betbox[data-bet="${name}"]`);
   box.innerHTML = `<button class="mini" data-op="half" aria-label="Halve the bet">½</button><input type="number" min="1" value="${def}" aria-label="Bet amount"><button class="mini" data-op="double" aria-label="Double the bet">×2</button><button class="mini" data-op="max">Max</button>`;
@@ -158,9 +162,10 @@ function betbox(name, def) {
   box.addEventListener("click", e => {
     const op = e.target.dataset.op; if (!op) return;
     let v = parseInt(input.value) || 1;
-    v = op === "half" ? Math.max(1, Math.floor(v / 2)) : op === "double" ? v * 2 : balance;
-    input.value = Math.max(1, Math.min(v, balance || v));
+    v = op === "half" ? Math.floor(v / 2) : op === "double" ? v * 2 : balance;
+    input.value = Math.max(minBet(), Math.min(v, balance || v));
   });
+  input.addEventListener("focus", () => { input.min = minBet(); input.title = `Minimum ${minBet().toLocaleString("en-US")}`; });
   return () => parseInt(input.value) || 0;
 }
 
@@ -378,6 +383,35 @@ function placeWheel(rot, ballA, ballR) {
 }
 placeWheel(0, 0, 140);
 
+// during a spin the wheel leaves its spot and fills the middle of the screen, then goes back
+let wheelZoom = null;
+async function zoomWheel(on) {
+  if (REDUCE) return;
+  const wheel = $("#wheel");
+  if (on) {
+    const r = wheel.getBoundingClientRect();
+    if (!r.width) return;
+    const s = Math.max(1, Math.min(innerWidth, innerHeight) * .82 / r.width);
+    const dx = innerWidth / 2 - (r.left + r.width / 2), dy = innerHeight / 2 - (r.top + r.height / 2);
+    const bd = document.createElement("div");
+    bd.className = "wheel-backdrop";
+    document.body.append(bd);
+    requestAnimationFrame(() => bd.classList.add("on"));
+    wheel.classList.add("zoomed");
+    wheelZoom = wheel.animate([{ transform: "none" }, { transform: `translate(${dx}px,${dy}px) scale(${s})` }],
+      { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+    return wheelZoom.finished;
+  }
+  if (!wheelZoom) return;
+  const bd = $(".wheel-backdrop");
+  bd?.classList.remove("on");
+  wheelZoom.reverse();
+  await wheelZoom.finished;
+  wheelZoom.cancel(); wheelZoom = null;
+  wheel.classList.remove("zoomed");
+  bd?.remove();
+}
+
 function spinWheel(number) {
   const idx = ORDER.indexOf(number);
   const rot0 = rotorAngle, rot1 = rot0 + 360 * 2 + Math.random() * 360;
@@ -431,11 +465,23 @@ for (let col = 0; col < 12; col++) for (let row = 0; row < 3; row++) {
   html += cell(l, k, "out", `grid-row:5;grid-column:${2 + i * 2}/span 2;--o:${50 + i}`));
 board.innerHTML = html;
 
-$("#roulette-chips").innerHTML = [5, 25, 100, 500, 1000].map(v => `<button class="chip${v === chip ? " sel" : ""}" data-v="${v}">${v}</button>`).join("");
+// chips grow tenfold with wealth so the biggest one always covers the minimum bet in one click
+const CHIP_BASE = [5, 25, 100, 500, 1000];
+let chipScale = 0, chipIdx = 1;
+const short = v => v >= 1e6 ? v / 1e6 + "M" : v >= 1000 ? v / 1000 + "k" : v;
+function paintChips() {
+  const f = 10 ** Math.max(0, Math.ceil(Math.log10(minBet() / 1000)));
+  if (f !== chipScale) {
+    chipScale = f; chip = CHIP_BASE[chipIdx] * f;
+    $("#roulette-chips").innerHTML = CHIP_BASE.map((v, i) => `<button class="chip${i === chipIdx ? " sel" : ""}" data-i="${i}" data-v="${v * f}">${short(v * f)}</button>`).join("");
+  }
+  $("#roulette-min").textContent = fmt(minBet());
+}
+paintChips();
 $("#roulette-chips").onclick = e => {
   if (!e.target.dataset.v) return;
-  chip = +e.target.dataset.v;
-  $$(".chip").forEach(c => c.classList.toggle("sel", c === e.target));
+  chip = +e.target.dataset.v; chipIdx = +e.target.dataset.i;
+  $$("#roulette-chips .chip").forEach(c => c.classList.toggle("sel", c === e.target));
 };
 function renderBets(changed) {
   $$(".cell", board).forEach(c => {
@@ -461,6 +507,8 @@ $("#roulette-spin").onclick = async () => {
     return value === undefined ? { type, amount } : { type, value: +value, amount };
   });
   if (!list.length) return toast("<b>!</b> Place at least one chip", true);
+  const total = list.reduce((a, b) => a + b.amount, 0);
+  if (total < minBet() && total <= balance) return toast(`<b>!</b> Minimum bet is ${fmt(minBet())}, 1% of your tokens`, true);
   let r;
   busy = true; $("#roulette-spin").disabled = true;
   try { r = await api("/api/play/roulette", { bets: list }); }
@@ -469,8 +517,11 @@ $("#roulette-spin").onclick = async () => {
   $$(".cell.hit").forEach(c => c.classList.remove("hit"));
   result($("#roulette-result"), "");
   $("#hub").setAttribute("class", "hub"); $("#hub-n").textContent = "";
+  zoomWheel(true);
   await spinWheel(r.number);
   $("#hub").setAttribute("class", "hub " + r.color); $("#hub-n").textContent = r.number;
+  await sleep(1300);
+  await zoomWheel(false);
   $(`.cell[data-key="number:${r.number}"]`).classList.add("hit");
   const net = r.payout - r.total;
   const label = `${r.number} ${{ red: "red", black: "black", green: "zero" }[r.color]}`;

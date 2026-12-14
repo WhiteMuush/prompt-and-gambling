@@ -84,7 +84,7 @@ describe("slots", () => {
     assert.equal(w.jackpot, C.JACKPOT_SEED);
   });
   test("small bets feed no jackpot and win only their share of it", () => {
-    fresh({ balance: 1000, jackpot: 9000 });
+    fresh({ balance: 100, jackpot: 9000 });
     rng.weighted = () => "cherry";
     for (let i = 0; i < 20; i++) call("play/slots", { bet: 1 });
     assert.equal(w.jackpot, 9000);
@@ -102,9 +102,16 @@ describe("slots", () => {
     const r = call("play/slots", { bet: 1000 });
     assert.equal(r.payout, 1000 * 30 + C.LUCKY_MAX);
   });
-  test("maximum bet", () => {
+  test("no maximum bet, minimum is 1% of the balance", () => {
     fresh({ balance: 100000 });
-    assert.throws(() => call("play/slots", { bet: C.MAX_BET + 1 }), BetError);
+    assert.throws(() => call("play/slots", { bet: 999 }), /Minimum bet is 1,000/);
+    call("play/slots", { bet: 50000 });
+    fresh({ balance: 50 });
+    call("play/slots", { bet: 1 });
+  });
+  test("a curse cap lowers the minimum bet", () => {
+    fresh({ balance: 100000, _betcap: 100 });
+    assert.equal(C.minBet(w), 100);
   });
   test("shop prices above the maximum bet still work", () => {
     fresh({ balance: 100000, wagered_total: 0, ai_total: 25000 });
@@ -149,7 +156,7 @@ describe("roulette", () => {
     assert.equal(r.payout, 360);
   });
   test("last twelve numbers", () => {
-    for (let i = 0; i < 15; i++) call("play/roulette", { bets: [{ type: "red", amount: 1 }] });
+    for (let i = 0; i < 15; i++) call("play/roulette", { bets: [{ type: "red", amount: 10 }] });
     assert.equal(C.publicWallet(w).roulette_last.length, 12);
   });
 });
@@ -567,7 +574,7 @@ describe("the 25 boosts and 25 curses engine", () => {
     assert.equal(call("play/slots", { bet: 100 }).payout, 100 + 200);
   });
   test("a lock closes the game, with time left and who did it", () => {
-    fresh({ balance: 10000 });
+    fresh({ balance: 1000 });
     C.curseReceive(w, "curse:outoforder", "Bob");
     assert.throws(() => call("play/slots", { bet: 10 }), /closed to you for 15 min, Out of order from Bob/);
     deps.now = () => original.now() + 901;

@@ -45,6 +45,13 @@ class Slots(unittest.TestCase):
         with self.assertRaises(S.BetError):
             call(S.play_slots, {"bet": 5000})
 
+    def test_minimum_bet_is_one_percent(self):
+        fresh(balance=100000)
+        with self.assertRaisesRegex(S.BetError, "Minimum bet is 1,000"):
+            call(S.play_slots, {"bet": 999})
+        call(S.play_slots, {"bet": 50000})
+        self.assertEqual(S.min_bet({"balance": 100000, "_betcap": 100}), 100)
+
     def test_invalid_bet(self):
         for bad in (0, -5, 1.5, "10", None):
             with self.assertRaises(S.BetError):
@@ -278,7 +285,7 @@ class Rewards(unittest.TestCase):
         self.assertEqual(state()["free_chests"]["maison"], 1)
 
     def test_new_rank_gives_black_chest(self):
-        fresh(balance=10_000, wagered_total=3_290)
+        fresh(balance=2_000, wagered_total=3_290)
         call(S.play_slots, {"bet": 20})
         self.assertEqual(W.rank_of(state())["name"], "IA-Gambler II")
         self.assertEqual(state()["free_chests"]["noir"], 1)
@@ -348,7 +355,7 @@ class Mines(unittest.TestCase):
 
 class History(unittest.TestCase):
     def test_last_roulette_numbers(self):
-        fresh(balance=1000)
+        fresh(balance=100)
         for _ in range(15):
             call(S.play_roulette, {"bets": [{"type": "red", "amount": 1}]})
         with W.wallet() as w:

@@ -39,6 +39,8 @@ Requirements: Podman, systemd and Python 3 on the host (the Claude Code hooks ru
 
 Every draw happens on the server, never in the browser.
 
+There is no maximum bet. The opening bet of a round (a spin, a deal, the total on the roulette table) must be at least 1% of your balance, rounded down, and never less than 1. Insurance, double and split follow the bet already placed and are not checked against it. A curse that caps bets lowers the minimum to that cap.
+
 ## Earning tokens with your AI
 
 The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:

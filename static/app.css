@@ -117,6 +117,9 @@ h1 span{animation:rise .7s var(--ease) both}
 #wheel .spokes line{stroke:var(--black);stroke-width:3;stroke-linecap:round}
 #wheel .hub{fill:var(--black);transition:fill .3s} #wheel .hub.red{fill:var(--suit)} #wheel .hub.green{fill:var(--zero)}
 #wheel .hub-n{fill:var(--on-suit);font:800 46px "Thunder","Anton",sans-serif;text-anchor:middle;dominant-baseline:central;letter-spacing:.04em}
+.wheel-backdrop{position:fixed;inset:0;z-index:55;background:rgba(0,0,0,.6);backdrop-filter:blur(4px);opacity:0;transition:opacity .5s var(--ease);pointer-events:none}
+.wheel-backdrop.on{opacity:1}
+#wheel.zoomed{position:relative;z-index:56}
 #wheel .ball{fill:var(--face);stroke:var(--fg);stroke-width:1.5}
 
 #blackjack{position:relative}

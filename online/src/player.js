@@ -122,8 +122,8 @@ export class Player extends DurableObject {
 
   // weekly pot deposit: taken from the wallet first, given back if the lobby cannot take it
   async potDeposit(amount) {
-    if (!Number.isInteger(amount) || amount < C.POT_MIN || amount > C.MAX_BET) {
-      return { status: 400, body: { error: `Deposit between ${C.POT_MIN} and ${C.MAX_BET.toLocaleString("en-US")}` } };
+    if (!Number.isInteger(amount) || amount < C.POT_MIN || amount > C.POT_MAX) {
+      return { status: 400, body: { error: `Deposit between ${C.POT_MIN} and ${C.POT_MAX.toLocaleString("en-US")}` } };
     }
     if (this.limited()) return { status: 429, body: { error: "Too many requests, slow down a little" } };
     if (!(await this.env.LOBBY.getByName("lobby").potOpen())) return { status: 400, body: { error: CLOSED } };
