@@ -70,8 +70,9 @@ const results = [];
 async function budget(name, n, fn, max) {
   const r = await measure(n, fn);
   results.push({ name, ...r, max });
-  console.log(`${r.read <= max.read ? "ok  " : "FAIL"} ${name}: ${r.read.toFixed(1)} read (max ${max.read}), ${r.written.toFixed(1)} written`);
-  if (r.read > max.read) {
+  const over = r.read > max.read || r.written > max.written;
+  console.log(`${over ? "FAIL" : "ok  "} ${name}: ${r.read.toFixed(1)} read (max ${max.read}), ${r.written.toFixed(1)} written (max ${max.written})`);
+  if (over) {
     for (const [q, v] of Object.entries(r.top).sort((a, b) => b[1] - a[1]).slice(0, 4)) console.log(`       ${(v / n).toFixed(1).padStart(6)}  ${q}`);
   }
 }
@@ -84,14 +85,15 @@ try {
   // an hour of AI work already logged: the hook must not pay for it at every event
   for (let i = 0; i < 60; i++) await earn(me.token);
 
-  await budget("wallet poll", 20, () => req("/api/wallet?since=0", { cookie: me.cookie }), { read: 4 });
-  await budget("AI event (hook)", 20, () => earn(me.token), { read: 10 });
+  await budget("wallet poll", 20, () => req("/api/wallet?since=0", { cookie: me.cookie }), { read: 4, written: 1 });
+  // the events above already took the rewards: these fall inside the reward gaps
+  await budget("AI event inside the reward gap", 20, () => earn(me.token), { read: 10, written: 0 });
   await req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "start", bet: 10, auto: null } });
-  await budget("crash state", 20, () => req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "state" } }), { read: 5 });
-  await budget(`slots spin, ${PLAYERS} players`, 10, () => req("/api/play/slots", { method: "POST", cookie: me.cookie, body: { bet: 10 } }), { read: 12 });
-  await budget("leaderboard", 10, () => req("/api/board", { cookie: me.cookie }), { read: 3 });
+  await budget("crash state", 20, () => req("/api/play/crash", { method: "POST", cookie: me.cookie, body: { action: "state" } }), { read: 5, written: 0 });
+  await budget(`slots spin, ${PLAYERS} players`, 10, () => req("/api/play/slots", { method: "POST", cookie: me.cookie, body: { bet: 10 } }), { read: 12, written: 5 });
+  await budget("leaderboard", 10, () => req("/api/board", { cookie: me.cookie }), { read: 3, written: 0 });
 
-  const failed = results.filter(r => r.read > r.max.read);
+  const failed = results.filter(r => r.read > r.max.read || r.written > r.max.written);
   if (failed.length) { console.error(`\n${failed.length} route(s) over budget`); process.exitCode = 1; }
 } finally {
   dev.kill();
