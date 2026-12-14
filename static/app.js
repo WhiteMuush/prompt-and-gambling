@@ -1064,8 +1064,7 @@ function applyWallet(w) {
   if (prevDone && done.some(id => !prevDone.includes(id))) toast(`<b>Mission complete</b>`);
   prevDone = done;
 
-  const key = JSON.stringify([pane, shopCat, w.owned, w.equipped, w.missions, w.missions_bonus, w.free_chests, r.index, w.balance >= 0]);
-  if ($("#maison").classList.contains("active") && key !== paneKey && !$("#pane").contains(document.activeElement)) renderPane();
+  if ($("#maison").classList.contains("active") && paneKeyOf() !== paneKey && !$("#pane").contains(document.activeElement)) renderPane();
 }
 
 const MULT = () => W.price_mult || 1;
@@ -1093,9 +1092,14 @@ function preview(it) {
     "curse:jinx": "13", "curse:cloud": "☁\uFE0E", "curse:freeze": "❄\uFE0E", "curse:pickpocket": "%" }[it.id]}</div>`;
 }
 
+// what the House pane shows: it is redrawn only when this changes, never on a plain poll
+const paneKeyOf = () => JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0, BOARD?.players.length, curseTarget, (W.effects || []).map(e => e.id + e.n), W.price_mult]);
+let ranksShown = false;
+
 function renderPane() {
   if (!W || !SHOP) return;
-  paneKey = JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0, BOARD?.players.length, curseTarget, (W.effects || []).map(e => e.id + e.n), W.price_mult]);
+  const samePane = paneKey && JSON.parse(paneKey)[0] === pane;
+  paneKey = paneKeyOf();
   $$(".sub").forEach(b => b.classList.toggle("active", b.dataset.pane === pane));
   const el = $("#pane");
   if (pane === "boutique" || pane === "collection" || pane === "themes") {
@@ -1140,6 +1144,8 @@ function renderPane() {
   } else {
     const unit = SHOP.rank_basis === "earned" ? " AI points" : " wagered";
     const gift = Object.fromEntries(SHOP.catalog.filter(it => it.unlock !== undefined).map(it => [it.unlock, it]));
+    // centre on the current rank when the tab opens; a redraw while it is open keeps the scroll where it was
+    const keep = samePane && ranksShown ? $(".ranks")?.scrollTop : null;
     el.innerHTML = `<ol class="ranks">${SHOP.ranks.map((r, i) => {
       const g = gift[i], cls = i === W.rank.index ? "current" : i < W.rank.index ? "past" : "locked";
       const head = i % 10 ? "" : `<li class="tier-head"><span>${esc((SHOP.tiers || [])[r.tier] || "")} tier</span><span>${i}–${i + 9}</span></li>`;
@@ -1149,7 +1155,13 @@ function renderPane() {
         ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} ${SHOP.rank_basis === "earned" ? "more AI points" : "more to wager"} for ${esc(W.rank.next)}</span></div>` : ""}</li>`;
     }).join("")}</ol>`;
     // centre the current rank inside the list only, never scroll the page around it
-    requestAnimationFrame(() => { fitRanks(); const ol = $(".ranks", el), cur = $("li.current", ol); if (cur) ol.scrollTop = cur.offsetTop - ol.clientHeight / 2 + cur.offsetHeight / 2; });
+    requestAnimationFrame(() => {
+      fitRanks();
+      const ol = $(".ranks", el), cur = $("li.current", ol);
+      if (keep !== null && keep !== undefined) ol.scrollTop = keep;
+      else if (cur) ol.scrollTop = cur.offsetTop - ol.clientHeight / 2 + cur.offsetHeight / 2;
+    });
+    ranksShown = true;
   }
 }
 
