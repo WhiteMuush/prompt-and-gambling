@@ -97,7 +97,7 @@ export class Player extends DurableObject {
 
   act(route, body) {
     if (this.limited()) return { status: 429, body: { error: "Too many requests, slow down a little" } };
-    const w = this.load(), before = w.balance, rankBefore = C.rankOf(w).index;
+    const w = this.load(), before = w.balance, rankBefore = C.rankOf(w).index, raw = JSON.stringify(w);
     let result;
     try {
       result = C.handle(w, route, body);
@@ -106,7 +106,8 @@ export class Player extends DurableObject {
       throw e;
     }
     if (!result) return { status: 404, body: { error: "Unknown action" } };
-    this.save(w, route, before);
+    // most Crash polls change nothing: no write then (rows written are billed)
+    if (JSON.stringify(w) !== raw) this.save(w, route, before);
     const net = (result.payout ?? 0) - (result.bet ?? result.total ?? 0);
     const highlight = net >= BIG_WIN ? { game: route.replace(/^play\//, ""), amount: net } : null;
     if (w.balance !== before || C.rankOf(w).index !== rankBefore) this.publish(w, highlight);
