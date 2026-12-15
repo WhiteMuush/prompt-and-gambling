@@ -3,7 +3,7 @@
 <p align="center">
   <b>Your AI writes the code. You hit the tables.</b><br>
   A casino that runs on your prompts: every answer from your AI drops chips in your wallet.<br><br>
-  <a href="#-insert-coin"><b>Play now</b></a> &nbsp;|&nbsp; <a href="docs/GUIDE.md">Full guide</a> &nbsp;|&nbsp; <a href="#-play-with-your-team">Host it for your team</a>
+  <a href="https://whitemuush.github.io/prompt-and-gambling/"><b>▶ Play the demo</b></a> &nbsp;|&nbsp; <a href="#-insert-coin">Install</a> &nbsp;|&nbsp; <a href="docs/GUIDE.md">Full guide</a> &nbsp;|&nbsp; <a href="#-play-with-your-team">Host it for your team</a>
 </p>
 
 <p align="center">
@@ -148,6 +148,9 @@ Perfect for the five minutes while your AI runs the test suite.
 <br clear="right">
 
 ## 🕹 Insert coin
+
+**Just looking?** [Play the demo in your browser](https://whitemuush.github.io/prompt-and-gambling/): nothing to install, chips saved in your browser,
+and a simulated AI earns them at the online pace. Plug in your own AI with one of the options below.
 
 **Solo, on your machine** (Python 3, zero dependencies):
 
