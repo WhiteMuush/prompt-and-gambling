@@ -322,10 +322,12 @@ html:has(body[data-theme=bordeaux]){--bg:#4a1415} html:has(body[data-theme=or]){
 .tab{white-space:nowrap}
 @media (max-width:600px){
   .hero{flex-direction:row;align-items:flex-end;padding:20px 16px 4px}
-  h1{font-size:min(12vw,8vh)}
+  /* one line whatever the title: long names (Blackjack, Leaderboard) get smaller */
+  h1{font-size:min(12vw,8vh,calc(96vw / var(--len,6)));white-space:nowrap}
   .balance{align-items:flex-end;padding-bottom:6px}
   #balance{font-size:min(11vw,7vh)}
-  main{padding:12px 16px 84px}
+  /* room for the nav and, above it, the Rules, sound and mode buttons */
+  main{padding:12px 16px 132px}
   nav{left:12px;right:12px;bottom:12px;transform:none;justify-content:space-between;gap:0;padding:6px 14px}
   .tab{letter-spacing:.08em;min-height:44px}
   .controls{gap:10px}
@@ -825,3 +827,20 @@ body.ru-quake main{animation:shake .5s linear 3}
 @keyframes ru-out{to{opacity:0;transform:scale(1.1)}}
 @keyframes ru-rays{to{transform:rotate(360deg)}}
 @keyframes ru-flash{from{opacity:.85}to{opacity:0}}
+
+/* phones: the floating Rules, sound and mode buttons take a row above the nav, the tallest tables give it back */
+@media (max-width:600px){
+  #wheel{width:min(140px,15vh)}
+  .roulette-table .result{margin:2px 0}
+}
+@media (max-width:600px) and (max-height:760px){
+  /* the wheel zooms to the center on every spin, small at rest is enough */
+  #wheel{width:min(110px,13vh)}
+  #last-numbers{display:none}
+  .board{margin-bottom:4px}
+  .roulette-table .result{margin:0}
+  .controls{gap:6px}
+  .mines-grid{width:min(100%,34vh)}
+  .mines-side{gap:6px}
+  .result{font-size:16px;min-height:0}
+}

@@ -175,6 +175,7 @@ function betbox(name, def) {
 }
 
 function setTitle(text) {
+  $("#title").style.setProperty("--len", [...text].length);
   $("#title").innerHTML = [...text].map((c, i) => `<span style="animation-delay:${i * 35}ms">${c === " " ? "&nbsp;" : c}</span>`).join("");
 }
 $$(".tab[data-game]").forEach(b => b.onclick = e => {
