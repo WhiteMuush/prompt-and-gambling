@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT))
 import math  # noqa: E402
 import time  # noqa: E402
 from wallet import (wallet, add_history, add_event, rank_of, ensure_missions,  # noqa: E402
-                    mission_event, MISSION_POOL, JACKPOT_SEED, RANKS,
+                    mission_event, MISSION_POOL, JACKPOT_SEED, RANKS, RANK_THEMES, TIERS,
                     EXTRA, EFFECT_ITEMS, live_effects, add_effect,
                     price_mult, scaled_price)
 
@@ -33,6 +33,21 @@ def stake(w, amount):
     if amount > w["balance"]:
         raise BetError("Not enough tokens")
     w["balance"] -= amount
+
+# the minimum opening bet follows wealth: 1% of the balance, so a fortune cannot be nibbled away 1 token at a time
+MIN_BET_PCT = 1
+
+def min_bet(w):
+    m = max(1, max(0, w["balance"]) * MIN_BET_PCT // 100)
+    # a curse cap wins over the minimum, otherwise a cursed rich player could not bet at all
+    return min(m, w["_betcap"]) if w.get("_betcap") else m
+
+# the first stake of a round; follow-ups (insurance, double, split) derive from it and skip the minimum
+def open_bet(w, amount):
+    m = min_bet(w)
+    if isinstance(amount, int) and not isinstance(amount, bool) and 0 < amount < m and amount <= w["balance"]:
+        raise BetError(f"Minimum bet is {m:,} ({MIN_BET_PCT}% of your tokens)")
+    stake(w, amount)
 
 # ---------- Slots (computed RTP ≈ 95.7%) ----------
 SYMBOLS = {"cherry": 30, "lemon": 25, "bell": 18, "star": 12, "diamond": 8, "seven": 5, "spark": 2}
@@ -62,7 +77,7 @@ def play_slots(w, body):
         b["free_spins"] -= 1
     else:
         bet = body.get("bet")
-        stake(w, bet)
+        open_bet(w, bet)
         # 2% of every paid bet feeds the progressive jackpot
         w["jackpot"] += max(1, bet * 2 // 100)
     names, weights = list(SYMBOLS), list(SYMBOLS.values())
@@ -130,7 +145,7 @@ def play_roulette(w, body):
             raise BetError("Invalid value")
         roulette_win(b.get("type"), b.get("value"), 1)
         total += a
-    stake(w, total)
+    open_bet(w, total)
     n = rng.randrange(37)
     payout = 0
     for b in bets:
@@ -252,7 +267,7 @@ def play_blackjack(w, body):
         if h:
             raise BetError("A hand is already in play")
         bet = body.get("bet")
-        stake(w, bet)
+        open_bet(w, bet)
         shoe = new_shoe()[:40]
         player = [shoe.pop(), shoe.pop()]
         h = {"shoe": shoe, "hands": [{"cards": player, "bet": bet, "doubled": False, "done": False}],
@@ -347,7 +362,7 @@ def play_mines(w, body):
         if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= 24:
             raise BetError("Between 1 and 24 mines")
         bet = body.get("bet")
-        stake(w, bet)
+        open_bet(w, bet)
         g = {"bet": bet, "mines": sorted(rng.sample(range(MINES_CELLS), n)), "revealed": []}
         w["mines_game"] = g
         return mines_view(g)
@@ -409,7 +424,7 @@ def play_crash(w, body):
         if auto is not None and (isinstance(auto, bool) or not isinstance(auto, (int, float)) or not 1.01 <= auto <= 1000):
             raise BetError("Auto cash out between ×1.01 and ×1000")
         bet = body.get("bet")
-        stake(w, bet)
+        open_bet(w, bet)
         g = {"bet": bet, "crash": crash_point(rng.random()), "t0": now(), "auto": auto}
         w["crash_game"] = g
         return {"done": False, "bet": bet, "elapsed": 0.0, "multiplier": 1.0, "auto": auto}
@@ -480,7 +495,7 @@ def play_poker(w, body):
         if g:
             raise BetError("A hand is already in play")
         bet = body.get("bet")
-        stake(w, bet)
+        open_bet(w, bet)
         deck = poker_deck()
         g = {"bet": bet, "cards": [deck.pop() for _ in range(5)], "deck": deck[-5:]}
         w["poker_game"] = g
@@ -521,10 +536,7 @@ CATALOG = [
     {"id": "curse:pickpocket", "cat": "curse", "name": "Pickpocket", "desc": "Steal 10% of their tokens, up to 5,000.", "price": 15000, "rank": 2},
     # themes: they only change colors
     {"id": "theme:papier", "cat": "theme", "name": "Classic", "desc": "Light or dark, your choice.", "price": 0, "rank": 0},
-    {"id": "theme:minuit", "cat": "theme", "name": "Midnight", "desc": "", "price": 5000, "rank": 0},
-    {"id": "theme:tapis", "cat": "theme", "name": "Felt", "desc": "The green of the private tables.", "price": 8000, "rank": 1},
-    {"id": "theme:cuivre", "cat": "theme", "name": "Copper", "desc": "", "price": 12000, "rank": 1},
-    {"id": "theme:velours", "cat": "theme", "name": "Velvet", "desc": "", "price": 25000, "rank": 2},
+    *RANK_THEMES,
     {"id": "theme:or", "cat": "theme", "name": "Gold", "desc": "Only in chests.", "price": None, "rank": 0},
     # card backs
     {"id": "back:bordeaux", "cat": "back", "name": "House", "desc": "Follows the theme.", "price": 0, "rank": 0},
@@ -755,7 +767,9 @@ def public_shop():
             "chests": {k: {"name": c["name"], "price": c["price"], "rank": c["rank"],
                            "odds": rarity_odds(c["table"])}
                        for k, c in CHESTS.items()},
-            "ranks": [{"name": r[0], "at": r[1], "claude_bonus": r[2], "daily": r[3]} for r in RANKS]}
+            "tiers": TIERS,
+            "ranks": [{"name": r[0], "at": r[1], "claude_bonus": r[2], "daily": r[3], "tier": i // 10}
+                      for i, r in enumerate(RANKS)]}
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):

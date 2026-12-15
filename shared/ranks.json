@@ -1,0 +1,816 @@
+{
+ "tiers": [
+  "Dirt",
+  "Bronze",
+  "Silver",
+  "Gold",
+  "Platinum",
+  "Ruby",
+  "Sapphire",
+  "Emerald",
+  "Diamond",
+  "Mythic"
+ ],
+ "ranks": [
+  {
+   "name": "Looser",
+   "tier": 0,
+   "ai": 0,
+   "wager": 0,
+   "claude_bonus": 0,
+   "daily": 150
+  },
+  {
+   "name": "Penniless Nobody",
+   "tier": 0,
+   "ai": 3000,
+   "wager": 1000,
+   "claude_bonus": 1,
+   "daily": 180
+  },
+  {
+   "name": "Coin Sniffer",
+   "tier": 0,
+   "ai": 6030,
+   "wager": 2120,
+   "claude_bonus": 2,
+   "daily": 210
+  },
+  {
+   "name": "Couch Gambler",
+   "tier": 0,
+   "ai": 9100,
+   "wager": 3370,
+   "claude_bonus": 2,
+   "daily": 240
+  },
+  {
+   "name": "Scratch-Card Victim",
+   "tier": 0,
+   "ai": 12200,
+   "wager": 4760,
+   "claude_bonus": 3,
+   "daily": 270
+  },
+  {
+   "name": "Lucky Socks",
+   "tier": 0,
+   "ai": 15300,
+   "wager": 6320,
+   "claude_bonus": 4,
+   "daily": 300
+  },
+  {
+   "name": "Free-Spin Beggar",
+   "tier": 0,
+   "ai": 18500,
+   "wager": 8060,
+   "claude_bonus": 4,
+   "daily": 330
+  },
+  {
+   "name": "Lost Tourist",
+   "tier": 0,
+   "ai": 21700,
+   "wager": 10000,
+   "claude_bonus": 5,
+   "daily": 360
+  },
+  {
+   "name": "Small Fry",
+   "tier": 0,
+   "ai": 25000,
+   "wager": 12200,
+   "claude_bonus": 6,
+   "daily": 390
+  },
+  {
+   "name": "Table Ghost",
+   "tier": 0,
+   "ai": 28200,
+   "wager": 14600,
+   "claude_bonus": 7,
+   "daily": 420
+  },
+  {
+   "name": "Bronze Rookie",
+   "tier": 1,
+   "ai": 31600,
+   "wager": 17300,
+   "claude_bonus": 8,
+   "daily": 450
+  },
+  {
+   "name": "Chip Counter",
+   "tier": 1,
+   "ai": 34900,
+   "wager": 20400,
+   "claude_bonus": 8,
+   "daily": 480
+  },
+  {
+   "name": "Penny Shark",
+   "tier": 1,
+   "ai": 38300,
+   "wager": 23700,
+   "claude_bonus": 9,
+   "daily": 510
+  },
+  {
+   "name": "Bronze Punter",
+   "tier": 1,
+   "ai": 41700,
+   "wager": 27500,
+   "claude_bonus": 10,
+   "daily": 540
+  },
+  {
+   "name": "Slot Whisperer",
+   "tier": 1,
+   "ai": 45200,
+   "wager": 31800,
+   "claude_bonus": 10,
+   "daily": 570
+  },
+  {
+   "name": "Bronze Hustler",
+   "tier": 1,
+   "ai": 48700,
+   "wager": 36500,
+   "claude_bonus": 11,
+   "daily": 600
+  },
+  {
+   "name": "Card Shuffler",
+   "tier": 1,
+   "ai": 52300,
+   "wager": 41800,
+   "claude_bonus": 12,
+   "daily": 630
+  },
+  {
+   "name": "Lucky Streaker",
+   "tier": 1,
+   "ai": 55900,
+   "wager": 47600,
+   "claude_bonus": 13,
+   "daily": 660
+  },
+  {
+   "name": "Bronze Roller",
+   "tier": 1,
+   "ai": 59500,
+   "wager": 54200,
+   "claude_bonus": 14,
+   "daily": 690
+  },
+  {
+   "name": "Bronze Baron",
+   "tier": 1,
+   "ai": 63100,
+   "wager": 61600,
+   "claude_bonus": 14,
+   "daily": 720
+  },
+  {
+   "name": "Silver Apprentice",
+   "tier": 2,
+   "ai": 66900,
+   "wager": 69800,
+   "claude_bonus": 15,
+   "daily": 750
+  },
+  {
+   "name": "Silver Dealer",
+   "tier": 2,
+   "ai": 70600,
+   "wager": 79000,
+   "claude_bonus": 16,
+   "daily": 780
+  },
+  {
+   "name": "Silver Fox",
+   "tier": 2,
+   "ai": 74400,
+   "wager": 89300,
+   "claude_bonus": 16,
+   "daily": 810
+  },
+  {
+   "name": "Roulette Rider",
+   "tier": 2,
+   "ai": 78200,
+   "wager": 101000,
+   "claude_bonus": 17,
+   "daily": 840
+  },
+  {
+   "name": "Silver Bluffer",
+   "tier": 2,
+   "ai": 82100,
+   "wager": 114000,
+   "claude_bonus": 18,
+   "daily": 870
+  },
+  {
+   "name": "Silver Hustler",
+   "tier": 2,
+   "ai": 86000,
+   "wager": 128000,
+   "claude_bonus": 19,
+   "daily": 900
+  },
+  {
+   "name": "Blackjack Bandit",
+   "tier": 2,
+   "ai": 90000,
+   "wager": 144000,
+   "claude_bonus": 20,
+   "daily": 930
+  },
+  {
+   "name": "Silver Shark",
+   "tier": 2,
+   "ai": 94000,
+   "wager": 162000,
+   "claude_bonus": 20,
+   "daily": 960
+  },
+  {
+   "name": "Silver Roller",
+   "tier": 2,
+   "ai": 98100,
+   "wager": 182000,
+   "claude_bonus": 21,
+   "daily": 990
+  },
+  {
+   "name": "Silver Duke",
+   "tier": 2,
+   "ai": 102000,
+   "wager": 204000,
+   "claude_bonus": 22,
+   "daily": 1020
+  },
+  {
+   "name": "Gold Novice",
+   "tier": 3,
+   "ai": 106000,
+   "wager": 229000,
+   "claude_bonus": 22,
+   "daily": 1050
+  },
+  {
+   "name": "Gold Player",
+   "tier": 3,
+   "ai": 111000,
+   "wager": 257000,
+   "claude_bonus": 23,
+   "daily": 1080
+  },
+  {
+   "name": "Gold Card Sharp",
+   "tier": 3,
+   "ai": 115000,
+   "wager": 288000,
+   "claude_bonus": 24,
+   "daily": 1110
+  },
+  {
+   "name": "Gold Prospector",
+   "tier": 3,
+   "ai": 119000,
+   "wager": 323000,
+   "claude_bonus": 25,
+   "daily": 1140
+  },
+  {
+   "name": "Golden Touch",
+   "tier": 3,
+   "ai": 123000,
+   "wager": 362000,
+   "claude_bonus": 26,
+   "daily": 1170
+  },
+  {
+   "name": "Gold Hustler",
+   "tier": 3,
+   "ai": 128000,
+   "wager": 405000,
+   "claude_bonus": 26,
+   "daily": 1200
+  },
+  {
+   "name": "Jackpot Hunter",
+   "tier": 3,
+   "ai": 132000,
+   "wager": 453000,
+   "claude_bonus": 27,
+   "daily": 1230
+  },
+  {
+   "name": "Gold Shark",
+   "tier": 3,
+   "ai": 137000,
+   "wager": 508000,
+   "claude_bonus": 28,
+   "daily": 1260
+  },
+  {
+   "name": "High Roller",
+   "tier": 3,
+   "ai": 141000,
+   "wager": 568000,
+   "claude_bonus": 28,
+   "daily": 1290
+  },
+  {
+   "name": "Gold Marquis",
+   "tier": 3,
+   "ai": 146000,
+   "wager": 636000,
+   "claude_bonus": 29,
+   "daily": 1320
+  },
+  {
+   "name": "Platinum Cadet",
+   "tier": 4,
+   "ai": 150000,
+   "wager": 711000,
+   "claude_bonus": 30,
+   "daily": 1350
+  },
+  {
+   "name": "Platinum Ace",
+   "tier": 4,
+   "ai": 155000,
+   "wager": 796000,
+   "claude_bonus": 31,
+   "daily": 1380
+  },
+  {
+   "name": "Platinum Gunslinger",
+   "tier": 4,
+   "ai": 160000,
+   "wager": 890000,
+   "claude_bonus": 32,
+   "daily": 1410
+  },
+  {
+   "name": "Platinum Strategist",
+   "tier": 4,
+   "ai": 165000,
+   "wager": 996000,
+   "claude_bonus": 32,
+   "daily": 1440
+  },
+  {
+   "name": "Pit Boss",
+   "tier": 4,
+   "ai": 170000,
+   "wager": 1110000,
+   "claude_bonus": 33,
+   "daily": 1470
+  },
+  {
+   "name": "Platinum Shark",
+   "tier": 4,
+   "ai": 174000,
+   "wager": 1240000,
+   "claude_bonus": 34,
+   "daily": 1500
+  },
+  {
+   "name": "Odds Breaker",
+   "tier": 4,
+   "ai": 179000,
+   "wager": 1390000,
+   "claude_bonus": 34,
+   "daily": 1530
+  },
+  {
+   "name": "Platinum Whale",
+   "tier": 4,
+   "ai": 184000,
+   "wager": 1560000,
+   "claude_bonus": 35,
+   "daily": 1560
+  },
+  {
+   "name": "Vault Cracker",
+   "tier": 4,
+   "ai": 189000,
+   "wager": 1740000,
+   "claude_bonus": 36,
+   "daily": 1590
+  },
+  {
+   "name": "Platinum Count",
+   "tier": 4,
+   "ai": 195000,
+   "wager": 1940000,
+   "claude_bonus": 37,
+   "daily": 1620
+  },
+  {
+   "name": "Ruby Initiate",
+   "tier": 5,
+   "ai": 200000,
+   "wager": 2170000,
+   "claude_bonus": 38,
+   "daily": 1650
+  },
+  {
+   "name": "Ruby Knight",
+   "tier": 5,
+   "ai": 205000,
+   "wager": 2430000,
+   "claude_bonus": 38,
+   "daily": 1680
+  },
+  {
+   "name": "Ruby Raider",
+   "tier": 5,
+   "ai": 210000,
+   "wager": 2720000,
+   "claude_bonus": 39,
+   "daily": 1710
+  },
+  {
+   "name": "Crimson Ace",
+   "tier": 5,
+   "ai": 216000,
+   "wager": 3040000,
+   "claude_bonus": 40,
+   "daily": 1740
+  },
+  {
+   "name": "Ruby Gambit",
+   "tier": 5,
+   "ai": 221000,
+   "wager": 3390000,
+   "claude_bonus": 40,
+   "daily": 1770
+  },
+  {
+   "name": "Blood Moon Dealer",
+   "tier": 5,
+   "ai": 227000,
+   "wager": 3790000,
+   "claude_bonus": 41,
+   "daily": 1800
+  },
+  {
+   "name": "Ruby Warlord",
+   "tier": 5,
+   "ai": 232000,
+   "wager": 4240000,
+   "claude_bonus": 42,
+   "daily": 1830
+  },
+  {
+   "name": "Ruby Whale",
+   "tier": 5,
+   "ai": 238000,
+   "wager": 4730000,
+   "claude_bonus": 43,
+   "daily": 1860
+  },
+  {
+   "name": "Scarlet Phantom",
+   "tier": 5,
+   "ai": 243000,
+   "wager": 5290000,
+   "claude_bonus": 44,
+   "daily": 1890
+  },
+  {
+   "name": "Ruby Viscount",
+   "tier": 5,
+   "ai": 249000,
+   "wager": 5910000,
+   "claude_bonus": 44,
+   "daily": 1920
+  },
+  {
+   "name": "Sapphire Squire",
+   "tier": 6,
+   "ai": 255000,
+   "wager": 6610000,
+   "claude_bonus": 45,
+   "daily": 1950
+  },
+  {
+   "name": "Sapphire Sage",
+   "tier": 6,
+   "ai": 261000,
+   "wager": 7380000,
+   "claude_bonus": 46,
+   "daily": 1980
+  },
+  {
+   "name": "Tidecaller",
+   "tier": 6,
+   "ai": 267000,
+   "wager": 8250000,
+   "claude_bonus": 46,
+   "daily": 2010
+  },
+  {
+   "name": "Sapphire Mystic",
+   "tier": 6,
+   "ai": 273000,
+   "wager": 9220000,
+   "claude_bonus": 47,
+   "daily": 2040
+  },
+  {
+   "name": "Storm Dealer",
+   "tier": 6,
+   "ai": 279000,
+   "wager": 10300000,
+   "claude_bonus": 48,
+   "daily": 2070
+  },
+  {
+   "name": "Sapphire Sentinel",
+   "tier": 6,
+   "ai": 285000,
+   "wager": 11500000,
+   "claude_bonus": 49,
+   "daily": 2100
+  },
+  {
+   "name": "Leviathan Bettor",
+   "tier": 6,
+   "ai": 291000,
+   "wager": 12900000,
+   "claude_bonus": 50,
+   "daily": 2130
+  },
+  {
+   "name": "Sapphire Whale",
+   "tier": 6,
+   "ai": 297000,
+   "wager": 14400000,
+   "claude_bonus": 50,
+   "daily": 2160
+  },
+  {
+   "name": "Abyss Walker",
+   "tier": 6,
+   "ai": 304000,
+   "wager": 16100000,
+   "claude_bonus": 51,
+   "daily": 2190
+  },
+  {
+   "name": "Sapphire Prince",
+   "tier": 6,
+   "ai": 310000,
+   "wager": 17900000,
+   "claude_bonus": 52,
+   "daily": 2220
+  },
+  {
+   "name": "Emerald Oracle",
+   "tier": 7,
+   "ai": 317000,
+   "wager": 20000000,
+   "claude_bonus": 52,
+   "daily": 2250
+  },
+  {
+   "name": "Emerald Warden",
+   "tier": 7,
+   "ai": 323000,
+   "wager": 22400000,
+   "claude_bonus": 53,
+   "daily": 2280
+  },
+  {
+   "name": "Fortune Seer",
+   "tier": 7,
+   "ai": 330000,
+   "wager": 25000000,
+   "claude_bonus": 54,
+   "daily": 2310
+  },
+  {
+   "name": "Emerald Archon",
+   "tier": 7,
+   "ai": 337000,
+   "wager": 28000000,
+   "claude_bonus": 55,
+   "daily": 2340
+  },
+  {
+   "name": "Chaos Croupier",
+   "tier": 7,
+   "ai": 343000,
+   "wager": 31200000,
+   "claude_bonus": 56,
+   "daily": 2370
+  },
+  {
+   "name": "Emerald Dragon",
+   "tier": 7,
+   "ai": 350000,
+   "wager": 34900000,
+   "claude_bonus": 56,
+   "daily": 2400
+  },
+  {
+   "name": "Fate Weaver",
+   "tier": 7,
+   "ai": 357000,
+   "wager": 39000000,
+   "claude_bonus": 57,
+   "daily": 2430
+  },
+  {
+   "name": "Emerald Colossus",
+   "tier": 7,
+   "ai": 364000,
+   "wager": 43600000,
+   "claude_bonus": 58,
+   "daily": 2460
+  },
+  {
+   "name": "Luck Sorcerer",
+   "tier": 7,
+   "ai": 371000,
+   "wager": 48700000,
+   "claude_bonus": 58,
+   "daily": 2490
+  },
+  {
+   "name": "Emerald King",
+   "tier": 7,
+   "ai": 378000,
+   "wager": 54400000,
+   "claude_bonus": 59,
+   "daily": 2520
+  },
+  {
+   "name": "Diamond Ascendant",
+   "tier": 8,
+   "ai": 386000,
+   "wager": 60800000,
+   "claude_bonus": 60,
+   "daily": 2550
+  },
+  {
+   "name": "Diamond Paladin",
+   "tier": 8,
+   "ai": 393000,
+   "wager": 67900000,
+   "claude_bonus": 61,
+   "daily": 2580
+  },
+  {
+   "name": "Prism Breaker",
+   "tier": 8,
+   "ai": 400000,
+   "wager": 75900000,
+   "claude_bonus": 62,
+   "daily": 2610
+  },
+  {
+   "name": "Diamond Overlord",
+   "tier": 8,
+   "ai": 408000,
+   "wager": 84800000,
+   "claude_bonus": 62,
+   "daily": 2640
+  },
+  {
+   "name": "Galaxy Gambler",
+   "tier": 8,
+   "ai": 415000,
+   "wager": 94700000,
+   "claude_bonus": 63,
+   "daily": 2670
+  },
+  {
+   "name": "Diamond Titan",
+   "tier": 8,
+   "ai": 423000,
+   "wager": 106000000,
+   "claude_bonus": 64,
+   "daily": 2700
+  },
+  {
+   "name": "Starforged Whale",
+   "tier": 8,
+   "ai": 431000,
+   "wager": 118000000,
+   "claude_bonus": 64,
+   "daily": 2730
+  },
+  {
+   "name": "Diamond Emperor",
+   "tier": 8,
+   "ai": 439000,
+   "wager": 132000000,
+   "claude_bonus": 65,
+   "daily": 2760
+  },
+  {
+   "name": "Supernova",
+   "tier": 8,
+   "ai": 447000,
+   "wager": 148000000,
+   "claude_bonus": 66,
+   "daily": 2790
+  },
+  {
+   "name": "Diamond Pharaoh",
+   "tier": 8,
+   "ai": 455000,
+   "wager": 165000000,
+   "claude_bonus": 67,
+   "daily": 2820
+  },
+  {
+   "name": "Mythic Legend",
+   "tier": 9,
+   "ai": 463000,
+   "wager": 184000000,
+   "claude_bonus": 68,
+   "daily": 2850
+  },
+  {
+   "name": "Cosmic Croupier",
+   "tier": 9,
+   "ai": 471000,
+   "wager": 206000000,
+   "claude_bonus": 68,
+   "daily": 2880
+  },
+  {
+   "name": "Lord of the Jackpot",
+   "tier": 9,
+   "ai": 479000,
+   "wager": 230000000,
+   "claude_bonus": 69,
+   "daily": 2910
+  },
+  {
+   "name": "Infinity Roller",
+   "tier": 9,
+   "ai": 488000,
+   "wager": 257000000,
+   "claude_bonus": 70,
+   "daily": 2940
+  },
+  {
+   "name": "Reality Bender",
+   "tier": 9,
+   "ai": 496000,
+   "wager": 287000000,
+   "claude_bonus": 70,
+   "daily": 2970
+  },
+  {
+   "name": "Time Lord of Odds",
+   "tier": 9,
+   "ai": 505000,
+   "wager": 321000000,
+   "claude_bonus": 71,
+   "daily": 3000
+  },
+  {
+   "name": "Avatar of Fortune",
+   "tier": 9,
+   "ai": 513000,
+   "wager": 358000000,
+   "claude_bonus": 72,
+   "daily": 3030
+  },
+  {
+   "name": "Multiverse Whale",
+   "tier": 9,
+   "ai": 522000,
+   "wager": 401000000,
+   "claude_bonus": 73,
+   "daily": 3060
+  },
+  {
+   "name": "Prompt God",
+   "tier": 9,
+   "ai": 531000,
+   "wager": 448000000,
+   "claude_bonus": 74,
+   "daily": 3090
+  },
+  {
+   "name": "The House Itself",
+   "tier": 9,
+   "ai": 540000,
+   "wager": 500000000,
+   "claude_bonus": 74,
+   "daily": 3120
+  }
+ ]
+}

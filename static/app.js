@@ -84,6 +84,7 @@ function toast(html, err = false) {
 function setBalance(v) {
   const el = $("#balance"), from = shown, start = performance.now();
   balance = v;
+  paintChips();
   if (v > from) { el.parentElement.classList.add("up"); setTimeout(() => el.parentElement.classList.remove("up"), 900); }
   const step = now => {
     const k = REDUCE ? 1 : Math.min(1, (now - start) / 700);
@@ -133,8 +134,13 @@ function celebrate(amount, level, text, extra = "") {
     { opacity: 0, transform: "translate(-50%,-90%) scale(1)" },
   ], { duration: level > 2 ? 4200 : level > 1 ? 2600 : 1600, easing: "cubic-bezier(.22,1,.36,1)" }).onfinish = () => big.remove();
   if (level < 2) return;
+  confetti(level > 2 ? 120 : 50);
+}
+
+function confetti(count) {
+  if (REDUCE) return;
+  const fx = $("#fx");
   const glyphs = ["♥", "♦", "♣", "♠", "✻", "7"];
-  const count = level > 2 ? 120 : level > 1 ? 50 : 0;
   for (let i = 0; i < count; i++) {
     const s = document.createElement("span");
     s.className = "confetti" + (Math.random() < .45 ? " red" : "");
@@ -151,6 +157,9 @@ function celebrate(amount, level, text, extra = "") {
   }
 }
 
+// mirrors the server: an opening bet is at least 1% of the balance
+const minBet = () => Math.max(1, Math.floor(Math.max(0, balance || 0) / 100));
+
 function betbox(name, def) {
   const box = $(`.betbox[data-bet="${name}"]`);
   box.innerHTML = `<button class="mini" data-op="half" aria-label="Halve the bet">½</button><input type="number" min="1" value="${def}" aria-label="Bet amount"><button class="mini" data-op="double" aria-label="Double the bet">×2</button><button class="mini" data-op="max">Max</button>`;
@@ -158,13 +167,15 @@ function betbox(name, def) {
   box.addEventListener("click", e => {
     const op = e.target.dataset.op; if (!op) return;
     let v = parseInt(input.value) || 1;
-    v = op === "half" ? Math.max(1, Math.floor(v / 2)) : op === "double" ? v * 2 : balance;
-    input.value = Math.max(1, Math.min(v, balance || v));
+    v = op === "half" ? Math.floor(v / 2) : op === "double" ? v * 2 : balance;
+    input.value = Math.max(minBet(), Math.min(v, balance || v));
   });
+  input.addEventListener("focus", () => { input.min = minBet(); input.title = `Minimum ${minBet().toLocaleString("en-US")}`; });
   return () => parseInt(input.value) || 0;
 }
 
 function setTitle(text) {
+  $("#title").style.setProperty("--len", [...text].length);
   $("#title").innerHTML = [...text].map((c, i) => `<span style="animation-delay:${i * 35}ms">${c === " " ? "&nbsp;" : c}</span>`).join("");
 }
 $$(".tab[data-game]").forEach(b => b.onclick = e => {
@@ -378,6 +389,35 @@ function placeWheel(rot, ballA, ballR) {
 }
 placeWheel(0, 0, 140);
 
+// during a spin the wheel leaves its spot and fills the middle of the screen, then goes back
+let wheelZoom = null;
+async function zoomWheel(on) {
+  if (REDUCE) return;
+  const wheel = $("#wheel");
+  if (on) {
+    const r = wheel.getBoundingClientRect();
+    if (!r.width) return;
+    const s = Math.max(1, Math.min(innerWidth, innerHeight) * .82 / r.width);
+    const dx = innerWidth / 2 - (r.left + r.width / 2), dy = innerHeight / 2 - (r.top + r.height / 2);
+    const bd = document.createElement("div");
+    bd.className = "wheel-backdrop";
+    document.body.append(bd);
+    requestAnimationFrame(() => bd.classList.add("on"));
+    wheel.classList.add("zoomed");
+    wheelZoom = wheel.animate([{ transform: "none" }, { transform: `translate(${dx}px,${dy}px) scale(${s})` }],
+      { duration: 700, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
+    return wheelZoom.finished;
+  }
+  if (!wheelZoom) return;
+  const bd = $(".wheel-backdrop");
+  bd?.classList.remove("on");
+  wheelZoom.reverse();
+  await wheelZoom.finished;
+  wheelZoom.cancel(); wheelZoom = null;
+  wheel.classList.remove("zoomed");
+  bd?.remove();
+}
+
 function spinWheel(number) {
   const idx = ORDER.indexOf(number);
   const rot0 = rotorAngle, rot1 = rot0 + 360 * 2 + Math.random() * 360;
@@ -431,11 +471,25 @@ for (let col = 0; col < 12; col++) for (let row = 0; row < 3; row++) {
   html += cell(l, k, "out", `grid-row:5;grid-column:${2 + i * 2}/span 2;--o:${50 + i}`));
 board.innerHTML = html;
 
-$("#roulette-chips").innerHTML = [5, 25, 100, 500, 1000].map(v => `<button class="chip${v === chip ? " sel" : ""}" data-v="${v}">${v}</button>`).join("");
+// chips grow tenfold with wealth so the biggest one always covers the minimum bet in one click
+const CHIP_BASE = [5, 25, 100, 500, 1000];
+let chipScale = 0, chipIdx = 1;
+const short = v => v >= 1e6 ? v / 1e6 + "M" : v >= 1000 ? v / 1000 + "k" : v;
+function paintChips() {
+  const f = 10 ** Math.max(0, Math.ceil(Math.log10(minBet() / 1000)));
+  if (f !== chipScale) {
+    chipScale = f; chip = CHIP_BASE[chipIdx] * f;
+    $("#roulette-chips").innerHTML = CHIP_BASE.map((v, i) => `<button class="chip${i === chipIdx ? " sel" : ""}" data-i="${i}" data-v="${v * f}">${short(v * f)}</button>`).join("");
+  }
+  $("#roulette-min").textContent = fmt(minBet());
+  // a bet left below the minimum after the balance grew is raised to it, unless a round is in play
+  if (!busy) for (const i of $$(".betbox input")) if ((parseInt(i.value) || 0) < minBet()) i.value = minBet();
+}
+paintChips();
 $("#roulette-chips").onclick = e => {
   if (!e.target.dataset.v) return;
-  chip = +e.target.dataset.v;
-  $$(".chip").forEach(c => c.classList.toggle("sel", c === e.target));
+  chip = +e.target.dataset.v; chipIdx = +e.target.dataset.i;
+  $$("#roulette-chips .chip").forEach(c => c.classList.toggle("sel", c === e.target));
 };
 function renderBets(changed) {
   $$(".cell", board).forEach(c => {
@@ -461,6 +515,8 @@ $("#roulette-spin").onclick = async () => {
     return value === undefined ? { type, amount } : { type, value: +value, amount };
   });
   if (!list.length) return toast("<b>!</b> Place at least one chip", true);
+  const total = list.reduce((a, b) => a + b.amount, 0);
+  if (total < minBet() && total <= balance) return toast(`<b>!</b> Minimum bet is ${fmt(minBet())}, 1% of your tokens`, true);
   let r;
   busy = true; $("#roulette-spin").disabled = true;
   try { r = await api("/api/play/roulette", { bets: list }); }
@@ -469,8 +525,11 @@ $("#roulette-spin").onclick = async () => {
   $$(".cell.hit").forEach(c => c.classList.remove("hit"));
   result($("#roulette-result"), "");
   $("#hub").setAttribute("class", "hub"); $("#hub-n").textContent = "";
+  zoomWheel(true);
   await spinWheel(r.number);
   $("#hub").setAttribute("class", "hub " + r.color); $("#hub-n").textContent = r.number;
+  await sleep(1300);
+  await zoomWheel(false);
   $(`.cell[data-key="number:${r.number}"]`).classList.add("hit");
   const net = r.payout - r.total;
   const label = `${r.number} ${{ red: "red", black: "black", green: "zero" }[r.color]}`;
@@ -629,7 +688,9 @@ async function renderSplit(s) {
 }
 
 api("/api/shop").then(x => { SHOP = x; }).finally(() => poll().then(() => bj("state")));
-setInterval(poll, 2000);
+// online, each poll is billed (free plan: 100k requests a day): a hidden tab asks nothing, a visible one every 5 s
+setInterval(() => { if (!ONLINE || !document.hidden) poll(); }, ONLINE ? 5000 : 2000);
+document.addEventListener("visibilitychange", () => { if (ONLINE && !document.hidden) poll(); });
 
 // the address keeps the open game (#roulette, #maison…): reloads and direct links
 function openFromHash() {
@@ -932,6 +993,48 @@ function claimable(w) {
   return { missions: m + bonus, chests };
 }
 
+// a rank name styled by its tier: dull at the bottom, MEGA EPIC at the top
+// the leaderboard keeps the rank each player had at their last update: names from the old 16-rank ladder
+// are mapped to the new rank with the same AI points, until that player plays again
+const OLD_RANKS = { "IA-Gambler I": 400, "IA-Gambler II": 600, "IA-Gambler III": 900, "IA-Silver-Gambler I": 1400,
+  "IA-Silver-Gambler II": 2000, "IA-Silver-Gambler III": 3100, "IA-Gold-Gambler I": 4600, "IA-Gold-Gambler II": 6900,
+  "IA-Gold-Gambler III": 10000, "IA-Platinum-Gambler I": 16000, "IA-Platinum-Gambler II": 24000, "IA-Platinum-Gambler III": 35000,
+  "IA-Diamond-Gambler I": 53000, "IA-Diamond-Gambler II": 80000, "IA-Diamond-Gambler III": 120000 };
+const rankIdx = name => {
+  if (!SHOP) return -1;
+  const i = SHOP.ranks.findIndex(r => r.name === name);
+  if (i >= 0 || !(name in OLD_RANKS)) return i;
+  return SHOP.ranks.reduce((k, r, j) => r.at <= OLD_RANKS[name] ? j : k, 0);
+};
+const rankName = (name, i = rankIdx(name)) => i < 0 ? esc(name) : `<span class="rk t${Math.floor(i / 10)}${i === 99 ? " r99" : ""}">${esc(SHOP.ranks[i].name)}</span>`;
+const rankThemes = (from, to) => SHOP ? SHOP.catalog.filter(it => it.unlock !== undefined && it.unlock > from && it.unlock <= to) : [];
+
+// the ladder ends above the nav bar, whatever the window height, so its last ranks stay reachable
+function fitRanks() {
+  const ol = $(".ranks"); if (!ol || !ol.offsetParent) return;
+  const navTop = $("nav").getBoundingClientRect().top;
+  const limit = Math.min(innerHeight, navTop > ol.getBoundingClientRect().top ? navTop : innerHeight) - 16;
+  ol.style.maxHeight = Math.max(160, limit - ol.getBoundingClientRect().top) + "px";
+}
+addEventListener("resize", fitRanks);
+
+function rankUp(from, to) {
+  if (REDUCE || !SHOP) return;
+  const tier = Math.floor(to / 10), gifts = rankThemes(from, to);
+  const show = document.createElement("div");
+  show.className = "rankup" + (tier >= 3 ? " big" : "") + (tier >= 6 ? " epic" : "") + (tier >= 8 ? " mega" : "");
+  const label = to === 99 ? "THE FINAL RANK" : tier >= 8 ? "MEGA EPIC RANK" : tier >= 6 ? "Epic rank" : tier >= 3 ? "Rank up" : "New rank";
+  show.innerHTML = `${tier >= 5 ? `<div class="flash"></div>` : ""}<div class="lbl">${label}</div>${rankName(SHOP.ranks[to].name, to)}
+    ${gifts.length ? `<div class="gift">Theme unlocked: ${gifts.map(g => esc(g.name)).join(", ")}</div>` : ""}`;
+  document.body.append(show);
+  if (tier >= 8) { document.body.classList.add("ru-quake"); setTimeout(() => document.body.classList.remove("ru-quake"), 1600); }
+  if (tier >= 2) confetti(tier >= 6 ? 120 : 50);
+  if (tier >= 8) setTimeout(() => confetti(160), 1200);
+  if (typeof sfx !== "undefined") sfx.win(tier >= 5);
+  const stay = [2200, 2400, 2800, 3200, 3600, 4000, 4600, 5200, 6000, 7000][tier];
+  setTimeout(() => { show.classList.add("out"); setTimeout(() => show.remove(), 600); }, stay);
+}
+
 function applyWallet(w) {
   W = w;
   applyTheme(w.equipped.theme);
@@ -953,24 +1056,26 @@ function applyWallet(w) {
   setBadge("#badge-maison", c.missions + c.chests);
 
   if (prevRank !== null && r.index > prevRank) {
-    celebrate(0, 2, `Rank ${r.name}`);
-    toast(`<b>Rank ${r.name}</b> free black chest`);
+    rankUp(prevRank, r.index);
+    const tierUp = Math.floor(r.index / 10) > Math.floor(prevRank / 10);
+    toast(`<b>Rank ${esc(r.name)}</b> free House chest${tierUp ? " and Black chest" : ""}`);
   }
   prevRank = r.index;
   const done = w.missions.filter(x => x.progress >= x.target).map(x => x.id);
   if (prevDone && done.some(id => !prevDone.includes(id))) toast(`<b>Mission complete</b>`);
   prevDone = done;
 
-  const key = JSON.stringify([pane, shopCat, w.owned, w.equipped, w.missions, w.missions_bonus, w.free_chests, r.index, w.balance >= 0]);
-  if ($("#maison").classList.contains("active") && key !== paneKey && !$("#pane").contains(document.activeElement)) renderPane();
+  if ($("#maison").classList.contains("active") && paneKeyOf() !== paneKey && !$("#pane").contains(document.activeElement)) renderPane();
 }
 
 const MULT = () => W.price_mult || 1;
-const priceOf = p => p ? Math.max(50, Math.round(p * MULT() / 50) * 50) : p;
+const priceOf = (p, floor = 0) => p ? Math.max(50, Math.round(p * Math.max(floor, MULT()) / 50) * 50) : p;
+const chestPriceOf = p => priceOf(p, 1);
 function itemState(it) {
   const owned = W.owned.includes(it.id);
   const cat = it.id.split(":")[0], name = it.id.split(":")[1];
   if (it.cat !== "boost" && owned) return W.equipped[cat] === name ? ["Equipped", "equipped", true] : ["Equip", "equip", false];
+  if (it.unlock !== undefined) return [`Rank ${SHOP.ranks[it.unlock].name}`, "locked", true];
   if (it.price === null) return ["Chest only", "", true];
   if (W.rank.index < it.rank) return [`Rank ${SHOP.ranks[it.rank].name}`, "locked", true];
   const p = priceOf(it.price);
@@ -988,9 +1093,14 @@ function preview(it) {
     "curse:jinx": "13", "curse:cloud": "☁\uFE0E", "curse:freeze": "❄\uFE0E", "curse:pickpocket": "%" }[it.id]}</div>`;
 }
 
+// what the House pane shows: it is redrawn only when this changes, never on a plain poll
+const paneKeyOf = () => JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0, BOARD?.players.length, curseTarget, (W.effects || []).map(e => e.id + e.n), W.price_mult]);
+let ranksShown = false;
+
 function renderPane() {
   if (!W || !SHOP) return;
-  paneKey = JSON.stringify([pane, shopCat, W.owned, W.equipped, W.missions, W.missions_bonus, W.free_chests, W.rank.index, W.balance >= 0, BOARD?.players.length, curseTarget, (W.effects || []).map(e => e.id + e.n), W.price_mult]);
+  const samePane = paneKey && JSON.parse(paneKey)[0] === pane;
+  paneKey = paneKeyOf();
   $$(".sub").forEach(b => b.classList.toggle("active", b.dataset.pane === pane));
   const el = $("#pane");
   if (pane === "boutique" || pane === "collection" || pane === "themes") {
@@ -1016,9 +1126,9 @@ function renderPane() {
   } else if (pane === "coffres") {
     el.innerHTML = `<div class="chests">${Object.entries(SHOP.chests).map(([k, c]) => {
       const free = W.free_chests[k] || 0, locked = W.rank.index < c.rank && !free;
-      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} free` : fmt(priceOf(c.price))}</span></div>
+      return `<article class="chest chest-${k}"><div class="chest-head"><h3>${c.name}</h3><span class="label muted">${free ? `${free} free` : fmt(chestPriceOf(c.price))}</span></div>
         <ul class="odds">${c.odds.map(o => `<li><span class="dotr ${RARITY_CLASS[o.rarity]}"></span>${o.rarity[0].toUpperCase() + o.rarity.slice(1)}<span class="muted">${o.pct} %</span></li>`).join("")}</ul>
-        <button class="primary" data-chest="${k}" ${locked || (!free && priceOf(c.price) > W.balance) ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[c.rank].name}` : free ? "Open, free" : "Open"}</button></article>`;
+        <button class="primary" data-chest="${k}" ${locked || (!free && chestPriceOf(c.price) > W.balance) ? "disabled" : ""}>${locked ? `Rank ${SHOP.ranks[c.rank].name}` : free ? "Open, free" : "Open"}</button></article>`;
     }).join("")}</div>`;
   } else if (pane === "missions") {
     const all = W.missions.every(m => m.claimed);
@@ -1033,10 +1143,26 @@ function renderPane() {
   } else if (pane === "compte") {
     renderAccount(el);
   } else {
-    el.innerHTML = `<ol class="ranks">${SHOP.ranks.map((r, i) => `
-      <li class="${i === W.rank.index ? "current" : i < W.rank.index ? "past" : ""}"><span class="rk">${r.name}</span>
-        <span class="muted">${i ? fmt(r.at) + (SHOP.rank_basis === "earned" ? " AI points" : " wagered") : "Start"}</span><span>AI +${r.claude_bonus}%</span>
-        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} ${SHOP.rank_basis === "earned" ? "more AI points" : "more to wager"} for ${W.rank.next}</span></div>` : ""}</li>`).join("")}</ol>`;
+    const unit = SHOP.rank_basis === "earned" ? " AI points" : " wagered";
+    const gift = Object.fromEntries(SHOP.catalog.filter(it => it.unlock !== undefined).map(it => [it.unlock, it]));
+    // centre on the current rank when the tab opens; a redraw while it is open keeps the scroll where it was
+    const keep = samePane && ranksShown ? $(".ranks")?.scrollTop : null;
+    el.innerHTML = `<ol class="ranks">${SHOP.ranks.map((r, i) => {
+      const g = gift[i], cls = i === W.rank.index ? "current" : i < W.rank.index ? "past" : "locked";
+      const head = i % 10 ? "" : `<li class="tier-head"><span>${esc((SHOP.tiers || [])[r.tier] || "")} tier</span><span>${i}–${i + 9}</span></li>`;
+      return `${head}<li class="${cls}${g ? " unlock" : ""}">${rankName(r.name, i)}
+        <span class="muted">${i ? fmt(r.at) + unit : "Start"}</span>
+        ${g ? `<span class="reward" data-theme-preview="${g.id.split(":")[1]}"><i></i>${esc(g.name)} theme</span>` : `<span>AI +${r.claude_bonus}%</span>`}
+        ${i === W.rank.index && W.rank.next ? `<div class="rank-progress"><div class="bar"><i style="width:${(W.rank.progress * 100).toFixed(1)}%"></i></div><span class="muted">${fmt(W.rank.next_at - W.rank.xp)} ${SHOP.rank_basis === "earned" ? "more AI points" : "more to wager"} for ${esc(W.rank.next)}</span></div>` : ""}</li>`;
+    }).join("")}</ol>`;
+    // centre the current rank inside the list only, never scroll the page around it
+    requestAnimationFrame(() => {
+      fitRanks();
+      const ol = $(".ranks", el), cur = $("li.current", ol);
+      if (keep !== null && keep !== undefined) ol.scrollTop = keep;
+      else if (cur) ol.scrollTop = cur.offsetTop - ol.clientHeight / 2 + cur.offsetHeight / 2;
+    });
+    ranksShown = true;
   }
 }
 
@@ -1268,7 +1394,7 @@ const curseRivals = () => ONLINE ? (BOARD?.players || []).filter(p => !ME || p.i
 function renderBoard(b) {
   BOARD = b;
   $("#lboard").innerHTML = b.players.map((p, i) => `<li class="${ME && p.id === ME.id ? "me" : ""}">
-    <span class="pos">${i + 1}</span><span class="who"><b>${esc(p.pseudo)}</b><span class="muted">${esc(p.rank)}</span></span>
+    <span class="pos">${i + 1}</span><span class="who"><b>${esc(p.pseudo)}</b><span class="muted">${rankName(p.rank)}</span></span>
     <span class="bal">${fmt(p.balance)}</span></li>`).join("");
   $("#feed").innerHTML = b.feed.length ? b.feed.map(f => `<li><b>${esc(f.pseudo)}</b> +${fmt(f.amount)} ${GAME_NAME[f.game] || ""}
     <span class="muted">${new Date(f.ts * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</span></li>`).join("")
@@ -1286,22 +1412,28 @@ function live(delay = 1000) {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/live`);
   let ping;
   ws.onopen = () => { delay = 1000; ping = setInterval(() => ws.send("ping"), 30000); };
-  ws.onmessage = e => { if (e.data !== "pong") renderBoard(JSON.parse(e.data)); };
+  // during a chest opening the leaderboard waits: it would show the new balance and the big win
+  ws.onmessage = e => {
+    if (e.data === "pong") return;
+    const b = JSON.parse(e.data);
+    if (chestOpening) heldBoard = b; else renderBoard(b);
+  };
   // reconnect with growing delay, capped at 30 s
   ws.onclose = () => { clearInterval(ping); setTimeout(() => live(Math.min(delay * 2, 30000)), delay); };
 }
 if (ONLINE) live();
 
 /* ---------- Chest opening ---------- */
-let currentChest = null;
+let currentChest = null, chestOpening = false, heldBoard = null;
 async function openChest(kind) {
   currentChest = kind;
   const ov = $("#opening"), tape = $("#tape");
   let r;
+  // busy before the request: a wallet poll landing meanwhile would show the winnings early
+  busy = chestOpening = true;
   try { r = await api("/api/shop/chest", { chest: kind }); }
-  catch (e) { return toast(`<b>!</b> ${e.message}`, true); }
-  busy = true;
-  setBalance(r.balance);
+  catch (e) { busy = chestOpening = false; return toast(`<b>!</b> ${e.message}`, true); }
+  setBalance(r.balance - (r.reward.amount || 0));
   ov.classList.remove("hidden");
   $("#op-title").textContent = SHOP.chests[kind].name;
   $("#reveal").textContent = " "; $("#reveal").className = "reveal";
@@ -1329,6 +1461,9 @@ async function openChest(kind) {
     await anim.finished;
   }
   tape.children[WIN].classList.add("won");
+  chestOpening = false;
+  setBalance(r.balance);
+  if (heldBoard) { renderBoard(heldBoard); heldBoard = null; }
   const rv = $("#reveal");
   rv.textContent = r.reward.label; rv.className = "reveal " + RARITY_CLASS[r.reward.rarity];
   if (!REDUCE) rv.animate([{ transform: "scale(.6)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], { duration: 500, easing: "cubic-bezier(.3,1.6,.5,1)" });
@@ -1336,8 +1471,8 @@ async function openChest(kind) {
   if (r.reward.rarity === "legendary") sfx.jackpot(); else if (r.reward.rarity !== "common") sfx.win(r.reward.rarity === "epic");
   await poll();
   const c = SHOP.chests[kind], free = W.free_chests[kind] || 0;
-  $("#op-again").textContent = free ? "Open the next one" : `Open another (${fmt(priceOf(c.price))})`;
-  $("#op-again").disabled = !free && priceOf(c.price) > balance;
+  $("#op-again").textContent = free ? "Open the next one" : `Open another (${fmt(chestPriceOf(c.price))})`;
+  $("#op-again").disabled = !free && chestPriceOf(c.price) > balance;
   $("#op-close").disabled = false;
   busy = false;
   ($("#op-again").disabled ? $("#op-close") : $("#op-again")).focus();

@@ -89,6 +89,18 @@ await check("start with 0 tokens and 5 free spins, admin season reset", async ()
   await req("/api/earn", { method: "POST", origin: null, body: { event: "PostToolUse", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${t}` } });
 });
 
+await check("admin sets a balance, logged in the ledger", async () => {
+  const { cookie } = await newPlayer(`Bal${uniq()}`);
+  const me = (await req("/api/me", { cookie })).data.pseudo;
+  const id = (await admin("/admin/players")).data.find(p => p.pseudo === me).id;
+  for (const balance of [-1, 1.5, "900", 1e10]) assert.equal((await admin(`/admin/players/${id}/balance`, { balance })).status, 400);
+  const r = await admin(`/admin/players/${id}/balance`, { balance: 900 });
+  assert.equal(r.status, 200);
+  assert.equal(r.data.balance, 900);
+  assert.equal((await req("/api/wallet", { cookie })).data.balance, 900);
+  assert.ok((await admin(`/admin/players/${id}/ledger`)).data.some(l => l.kind === "admin" && l.balance === 900));
+});
+
 await check("group invite: several sign-ups, then closed", async () => {
   const inv = await admin("/admin/invites", { label: "team", uses: 2 });
   const join = pseudo => req("/api/join", { method: "POST", body: { code: code(inv.data.url), pseudo, password: PW } });
@@ -276,14 +288,23 @@ await check("hook token: Claude Code and OpenCode earnings", async () => {
   hookToken = t2;
 });
 
-await check("hourly earnings cap", async () => {
+await check("hook flood: only the reward gaps pay", async () => {
   const earn = () => req("/api/earn", { method: "POST", origin: null, body: { event: "PostToolUse", id: crypto.randomUUID() }, headers: { Authorization: `Bearer ${hookToken}` } });
-  let capped = false;
-  for (let i = 0; i < 420 && !capped; i += 10) {
+  let gained = 0;
+  for (let i = 0; i < 50; i += 10) {
     const rs = await Promise.all(Array.from({ length: 10 }, earn));
-    capped = rs.some(r => r.data.capped);
+    for (const r of rs) { assert.equal(r.status, 200); gained += r.data.gained || 0; }
   }
-  assert.ok(capped);
+  // one tool reward per 30 s at most, whatever the number of events
+  assert.ok(gained <= 2, `gained ${gained}`);
+});
+
+await check("admin: refresh the board, every rank recomputed", async () => {
+  const r = await admin("/admin/board/refresh", {});
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.ok(r.data.some(p => p.pseudo === a && p.rank === "Looser"));
+  const board = await admin("/admin/board");
+  assert.equal(board.data.players.find(p => p.pseudo === a).rank, "Looser");
 });
 
 await check("live leaderboard over WebSocket", async () => {

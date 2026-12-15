@@ -39,26 +39,28 @@ Requirements: Podman, systemd and Python 3 on the host (the Claude Code hooks ru
 
 Every draw happens on the server, never in the browser.
 
+There is no maximum bet. The opening bet of a round (a spin, a deal, the total on the roulette table) must be at least 1% of your balance, rounded down, and never less than 1. Insurance, double and split follow the bet already placed and are not checked against it. A curse that caps bets lowers the minimum to that cap.
+
 ## Earning tokens with your AI
 
 The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:
 
 - +25 per finished reply, +5 per tool used;
-- daily bonus from 200 to 1,000 depending on your rank;
-- rank bonus on these earnings (up to +50%), doubled with the Claude ×2 boost.
+- daily bonus from 150 to 3,120 depending on your rank;
+- rank bonus on these earnings (up to +74%), doubled with the Claude ×2 boost.
 
-Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned: a 16-step ladder from Looser to IA-Diamond-Gambler III (IA-Gambler, then Silver, Gold, Platinum and Diamond, each in I, II, III; 400 up to 120,000 points), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
+Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned (3,000 up to 540,000 points, about a year at the daily cap), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
 
 ## The House
 
-- Ranks by total amount bet: a 16-step ladder from Looser to IA-Diamond-Gambler III (2,000 up to 2,000,000 wagered). Each new rank gives a Black chest.
+- Ranks: 100 of them in 10 tiers (Dirt, Bronze, Silver, Gold, Platinum, Ruby, Sapphire, Emerald, Diamond, Mythic), from Looser to The House Itself. Locally they follow the total amount bet (1,000 up to 500,000,000), online the points earned with your AI (3,000 up to 540,000). The list lives in `shared/ranks.json`. Each rank reached for the first time gives a House chest, and the first rank of each tier a Black chest too; a rank never pays twice. The higher the tier, the louder the rank name and its rank-up show.
 - Shop: free spins (10 or 50), lucky charm, roulette insurance, Claude ×2.
 - 25 boosts and 25 curses driven by one shared engine (shared/items.json): boosts raise a win or soften a loss; curses shave another player's win, lock a game, burn or steal tokens, or dress up their screen. Anything touching another player's AI points costs a million and needs a ticked "I alone am responsible" box.
 - The shop scales to your own wealth, a snapshot taken once a day: a casual balance pays the base price, a rich one pays up to double, a broke one gets a discount.
 - Curses, online only, cast on another player from the leaderboard: Black cat (next 5 slots wins halved), Rain cloud (rain on their screen for an hour), Freeze (no AI earnings for an hour), Pickpocket (steal 10%, up to 5,000). Always pricier than what they can take, and nothing blocks them.
 - Chests: one free House chest every day, odds shown by rarity.
 - Daily missions: 4 drawn every morning, a free chest when all are claimed.
-- Themes and card backs: they only change colors.
+- Themes come with ranks, never from the shop: Midnight at rank 5, then one per tier (Copper, Felt, Velvet, Platinum, Ruby, Sapphire, Emerald, Diamond, Mythic) and The House at rank 99. The last ones have living backgrounds. Gold stays a chest exclusive. Card backs are still sold and only change colors.
 
 ## Keyboard
 
@@ -74,6 +76,7 @@ Space spins or deals. At blackjack: H hit, S stand, D double, P split. Escape cl
 | `statusline.py` | Claude Code status line |
 | `static/` | page, styles, display logic, synthesized sound |
 | `data/wallet.json` | the wallet; a damaged file is kept as `wallet.corrupt-*.json` |
+| `demo/` | the playable demo on GitHub Pages: the online engine answers the page in the browser |
 
 ## Commands
 
@@ -88,6 +91,17 @@ To test without touching your real balance:
 ```sh
 CASINO_DATA=/tmp/casino-test CASINO_PORT=7778 python3 server.py
 ```
+
+## Playable demo
+
+The demo on GitHub Pages runs the online engine (`online/src/casino.js`) inside the browser: `demo/api.js` answers the page's `/api` calls, the wallet stays in the visitor's `localStorage`, and a simulated AI earns chips at the online pace (one reply a minute, one tool every 30 seconds). There is no leaderboard, Big draw or curse on other players, since those need a server.
+
+```sh
+node demo/build.mjs              # builds the site in _site/ (needs npm ci in online/ first)
+node --test demo/test/           # demo tests, also run by npm test in online/
+```
+
+The `Demo on GitHub Pages` workflow builds and publishes it on every push to `main` that touches the page, the engine or the demo.
 
 ## Online version, with your colleagues
 
@@ -128,7 +142,9 @@ npx wrangler secret put ADMIN_TOKEN     # admin secret, also keep it in ~/.confi
 npx wrangler deploy
 ```
 
-`~/.config/prompt-and-gambling/admin.json` holds `{"url": "https://...workers.dev", "token": "..."}` (mode 600). Then:
+`SITE_URL` in `wrangler.jsonc` is the one public address: invite links and hook installs always use it, and pages opened on any other host (`www.`, `workers.dev`) redirect there. API calls still answer on every host, so hooks installed with an older address keep earning.
+
+`~/.config/prompt-and-gambling/admin.json` holds `{"url": "https://promptandgambling.site", "token": "..."}` (mode 600). Then:
 
 ```sh
 node scripts/admin.mjs invite-admin "You"  # your invite: you can then invite from House, Account

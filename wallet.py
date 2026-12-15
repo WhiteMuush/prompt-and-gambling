@@ -16,25 +16,24 @@ JACKPOT_SEED = 5000
 EXTRA = json.loads((Path(__file__).resolve().parent / "shared" / "items.json").read_text(encoding="utf-8"))
 EFFECT_ITEMS = {i["id"]: i for i in EXTRA["boosts"] + EXTRA["curses"]}
 
-# House ranks: threshold in tokens bet, bonus on AI earnings, daily bonus
-RANKS = [
-    ("Looser", 0, 0, 150),
-    ("IA-Gambler I", 2000, 4, 240),
-    ("IA-Gambler II", 3300, 8, 330),
-    ("IA-Gambler III", 5400, 12, 420),
-    ("IA-Silver-Gambler I", 8800, 16, 510),
-    ("IA-Silver-Gambler II", 14000, 20, 600),
-    ("IA-Silver-Gambler III", 24000, 24, 690),
-    ("IA-Gold-Gambler I", 39000, 28, 780),
-    ("IA-Gold-Gambler II", 63000, 32, 870),
-    ("IA-Gold-Gambler III", 100000, 36, 960),
-    ("IA-Platinum-Gambler I", 170000, 40, 1050),
-    ("IA-Platinum-Gambler II", 280000, 44, 1140),
-    ("IA-Platinum-Gambler III", 460000, 48, 1230),
-    ("IA-Diamond-Gambler I", 750000, 52, 1320),
-    ("IA-Diamond-Gambler II", 1200000, 56, 1410),
-    ("IA-Diamond-Gambler III", 2000000, 60, 1500),
+# House ranks: 100 ranks in 10 tiers, from shared/ranks.json (name, threshold in tokens bet, bonus on AI earnings, daily bonus)
+LADDER = json.loads((Path(__file__).resolve().parent / "shared" / "ranks.json").read_text(encoding="utf-8"))
+RANKS = [(r["name"], r["wager"], r["claude_bonus"], r["daily"]) for r in LADDER["ranks"]]
+TIERS = LADDER["tiers"]
+
+# one theme per tier, free at its rank, never sold (same list as the online casino)
+RANK_THEMES = [
+    {"id": f"theme:{tid}", "cat": "theme", "name": name, "desc": desc, "price": None, "rank": 0, "unlock": unlock}
+    for tid, name, unlock, desc in (
+        ("minuit", "Midnight", 5, ""), ("cuivre", "Copper", 10, "Bronze tier."),
+        ("tapis", "Felt", 20, "The green of the private tables."), ("velours", "Velvet", 30, ""),
+        ("platine", "Platinum", 40, "Cold metal, sharp light."), ("rubis", "Ruby", 50, "Blood red, slowly glowing."),
+        ("saphir", "Sapphire", 60, "The deep sea, waves of light."), ("emeraude", "Emerald", 70, "A living green aura."),
+        ("diamant", "Diamond", 80, "Ice and sparkles."), ("mythe", "Mythic", 90, "A sky full of moving stars."),
+        ("legende", "The House", 99, "For the one who became the casino."))
 ]
+# what the four shop themes cost before they moved to the ladder
+BOUGHT_THEMES = {"theme:minuit": 5000, "theme:tapis": 8000, "theme:cuivre": 12000, "theme:velours": 25000}
 
 MISSION_POOL = {
     "spins20": ("Spin the slots 20 times", 20, "slots_spin", 400),
@@ -72,6 +71,8 @@ def _default():
         "free_chests": {"maison": 0, "noir": 0},
         "jackpot": JACKPOT_SEED,
         "missions": {"date": "", "list": [], "bonus_claimed": False},
+        "rank_themes": True,
+        "rank_best": 0,
     }
 
 @contextmanager
@@ -90,9 +91,16 @@ def wallet():
             # keep the damaged file aside rather than wiping the balance
             (DATA / f"wallet.corrupt-{int(time.time())}.json").write_text(raw)
             w, raw = _default(), None
+        legacy = "rank_themes" not in w
+        if "rank_best" not in w:
+            # ranks already reached before the 100-rank ladder pay nothing again
+            w["rank_best"] = rank_of(w)["index"] if "wagered_total" in w else 0
         for k, v in _default().items():
             w.setdefault(k, v)
         _night_is_free(w)
+        if legacy:
+            _refund_bought_themes(w)
+        unlock_themes(w, announce=False)
         yield w
         out = json.dumps(w, ensure_ascii=False)
         if out != raw:
@@ -109,6 +117,33 @@ def _night_is_free(w):
             add_event(w, price, f"{name} theme refunded: it is free now", "shop")
     if w["equipped"].get("theme") in ("nuit", "bordeaux"):
         w["equipped"]["theme"] = "papier"
+
+
+def _refund_bought_themes(w):
+    # themes moved from the shop to the rank ladder: whoever bought one keeps it and gets the price back, once
+    names = {t["id"]: t["name"] for t in RANK_THEMES}
+    for iid, price in BOUGHT_THEMES.items():
+        if iid in w["owned"]:
+            w["balance"] += price
+            add_event(w, price, f"{names[iid]} theme refunded: it comes with your rank now", "shop")
+    w["rank_themes"] = True
+
+def rank_rewards(w, now):
+    """Each rank reached for the first time gives a House chest, the first rank of each tier a Black chest too."""
+    for r in range(w.get("rank_best", 0) + 1, now + 1):
+        w["free_chests"]["maison"] = w["free_chests"].get("maison", 0) + 1
+        if r % 10 == 0:
+            w["free_chests"]["noir"] = w["free_chests"].get("noir", 0) + 1
+    w["rank_best"] = max(w.get("rank_best", 0), now)
+
+def unlock_themes(w, announce=True):
+    """Gives every theme the current rank has reached."""
+    idx = rank_of(w)["index"]
+    for t in RANK_THEMES:
+        if t["unlock"] <= idx and t["id"] not in w["owned"]:
+            w["owned"].append(t["id"])
+            if announce:
+                add_event(w, 0, f"Theme unlocked, {t['name']}", "rank")
 
 
 def add_event(w, amount, label, source="claude"):
@@ -198,10 +233,11 @@ def add_history(w, game, bet, payout, detail):
     w["history"] = w["history"][-30:]
     before = rank_of(w)["index"]
     w["wagered_total"] += bet
-    if rank_of(w)["index"] > before:
-        # each new rank gives a Black chest
-        w["free_chests"]["noir"] = w["free_chests"].get("noir", 0) + 1
+    now = rank_of(w)["index"]
+    if now > before:
         add_event(w, 0, f"Rank {rank_of(w)['name']}", "rank")
+        unlock_themes(w)
+    rank_rewards(w, now)
     if bet:
         mission_event(w, "wager", bet)
     w["won_total"] += payout
@@ -214,7 +250,7 @@ def rank_of(w):
     name, floor, claude_bonus, daily = RANKS[idx]
     nxt = RANKS[idx + 1] if idx + 1 < len(RANKS) else None
     progress = 1.0 if not nxt else (xp - floor) / (nxt[1] - floor)
-    return {"index": idx, "name": name, "claude_bonus": claude_bonus, "daily": daily,
+    return {"index": idx, "name": name, "tier": idx // 10, "claude_bonus": claude_bonus, "daily": daily,
             "next": nxt[0] if nxt else None, "next_at": nxt[1] if nxt else None,
             "xp": xp, "progress": round(progress, 4)}
 

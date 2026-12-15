@@ -2,6 +2,7 @@
 // Every function works on an in-memory wallet `w`; storage lives elsewhere.
 import { rng } from "./rng.js";
 import EXTRA from "../../shared/items.json" with { type: "json" };
+import LADDER from "../../shared/ranks.json" with { type: "json" };
 
 export class BetError extends Error {}
 
@@ -32,26 +33,11 @@ export function today(ts = deps.now()) {
 export const START_BALANCE = 1000;
 export const JACKPOT_SEED = 5000;
 
-// name, AI points threshold, bonus on AI earnings (%), daily bonus.
+// name, AI points threshold, bonus on AI earnings (%), daily bonus. 100 ranks in 10 tiers, from shared/ranks.json.
 // Ranks follow points earned with the AI, capped per day: they cannot be farmed by replaying games.
-export const RANKS = [
-  ["Looser", 0, 0, 150],
-  ["IA-Gambler I", 400, 4, 240],
-  ["IA-Gambler II", 600, 8, 330],
-  ["IA-Gambler III", 900, 12, 420],
-  ["IA-Silver-Gambler I", 1400, 16, 510],
-  ["IA-Silver-Gambler II", 2000, 20, 600],
-  ["IA-Silver-Gambler III", 3100, 24, 690],
-  ["IA-Gold-Gambler I", 4600, 28, 780],
-  ["IA-Gold-Gambler II", 6900, 32, 870],
-  ["IA-Gold-Gambler III", 10000, 36, 960],
-  ["IA-Platinum-Gambler I", 16000, 40, 1050],
-  ["IA-Platinum-Gambler II", 24000, 44, 1140],
-  ["IA-Platinum-Gambler III", 35000, 48, 1230],
-  ["IA-Diamond-Gambler I", 53000, 52, 1320],
-  ["IA-Diamond-Gambler II", 80000, 56, 1410],
-  ["IA-Diamond-Gambler III", 120000, 60, 1500],
-];
+// Hard on purpose: at the daily cap, 2 days for the first rank, about a year for the last.
+export const RANKS = LADDER.ranks.map(r => [r.name, r.ai, r.claude_bonus, r.daily]);
+export const TIERS = LADDER.tiers;
 
 export const MISSION_POOL = {
   spins20: ["Spin the slots 20 times", 20, "slots_spin", 150],
@@ -80,8 +66,10 @@ export function defaultWallet() {
     effects: [],
     shop: { day: "", mult: 1 },
     free_chests: { maison: 0, noir: 0 },
+    rank_best: 0, ranks_v3: true,
     jackpot: JACKPOT_SEED,
     missions: { date: "", list: [], bonus_claimed: false },
+    rank_themes: true,
   };
 }
 
@@ -95,6 +83,14 @@ export function startWallet() {
 }
 
 export function normalize(w) {
+  const legacy = !("rank_themes" in w);
+  // December 2026, 100 ranks: rank_best is recomputed on the new ladder so the ranks already reached
+  // pay nothing again, and unopened free Black chests are taken back, once
+  if (!("ranks_v3" in w)) {
+    w.rank_best = rankOf(w).index;
+    if (w.free_chests) w.free_chests.noir = 0;
+    w.ranks_v3 = true;
+  }
   const d = defaultWallet();
   for (const k of Object.keys(d)) if (!(k in w)) w[k] = d[k];
   for (const k of ["boosts", "curses"]) for (const [kk, v] of Object.entries(d[k])) if (!(kk in w[k])) w[k][kk] = v;
@@ -106,7 +102,36 @@ export function normalize(w) {
     addEvent(w, price, `${name} theme refunded: it is free now`, "shop");
   }
   if (["nuit", "bordeaux"].includes(w.equipped.theme)) w.equipped.theme = "papier";
+  // themes moved from the shop to the rank ladder: whoever bought one keeps it and gets the price back, once
+  if (legacy) {
+    for (const [id, price] of Object.entries(BOUGHT_THEMES)) {
+      if (!w.owned.includes(id)) continue;
+      w.balance += price;
+      addEvent(w, price, `${ITEMS[id].name} theme refunded: it comes with your rank now`, "shop");
+    }
+    w.rank_themes = true;
+  }
+  unlockThemes(w, false);
   return w;
+}
+
+// each rank reached for the first time gives a House chest, and the first rank of each tier a Black chest too
+export function rankRewards(w, now) {
+  for (let r = (w.rank_best || 0) + 1; r <= now; r++) {
+    w.free_chests.maison = (w.free_chests.maison || 0) + 1;
+    if (r % 10 === 0) w.free_chests.noir = (w.free_chests.noir || 0) + 1;
+  }
+  w.rank_best = Math.max(w.rank_best || 0, now);
+}
+
+// gives every theme the current rank has reached; announce = a line in the events for each new one
+export function unlockThemes(w, announce = true) {
+  const idx = rankOf(w).index;
+  for (const it of CATALOG) {
+    if (it.unlock === undefined || it.unlock > idx || w.owned.includes(it.id)) continue;
+    w.owned.push(it.id);
+    if (announce) addEvent(w, 0, `Theme unlocked, ${it.name}`, "rank");
+  }
 }
 
 export function addEvent(w, amount, label, source = "claude") {
@@ -122,7 +147,7 @@ export function rankOf(w) {
   const [name, base, claude_bonus, daily] = RANKS[idx];
   const nxt = RANKS[idx + 1] || null;
   const progress = nxt ? (xp - base) / (nxt[1] - base) : 1;
-  return { index: idx, name, claude_bonus, daily, next: nxt ? nxt[0] : null, next_at: nxt ? nxt[1] : null,
+  return { index: idx, name, tier: floor(idx / 10), claude_bonus, daily, next: nxt ? nxt[0] : null, next_at: nxt ? nxt[1] : null,
     xp, progress: round(progress, 4) };
 }
 
@@ -151,10 +176,12 @@ export function priceMult(w) {
   if (!w.shop || w.shop.day !== day) w.shop = { day, mult: wealthTier(Math.max(0, w.balance)) };
   return w.shop.mult;
 }
-export function scaledPrice(w, price) {
+export function scaledPrice(w, price, floorMult = 0) {
   if (!price) return price;
-  return Math.max(50, Math.round(price * priceMult(w) / 50) * 50);
+  return Math.max(50, Math.round(price * Math.max(floorMult, priceMult(w)) / 50) * 50);
 }
+// a chest pays out close to its base price: the low-balance discount would make it a money printer
+export const chestPrice = (w, price) => scaledPrice(w, price, 1);
 
 // reproducible daily draw: the same missions all day
 function seeded(str) {
@@ -194,18 +221,33 @@ export function missionEvent(w, event, amount = 1, bet = MISSION_MIN_BET) {
   }
 }
 
-export const MAX_BET = 5000;
-export const POT_MIN = 10;
+export const POT_MIN = 10, POT_MAX = 5000;
+// the minimum opening bet follows wealth: 1% of the balance, so a fortune cannot be nibbled away 1 token at a time
+export const MIN_BET_PCT = 1;
 // boosts are capped below their price, so no bet size makes them profitable
 export const LUCKY_MAX = 600, INSURANCE_MAX = 500, JACKPOT_FULL_BET = 100;
 
-// max is the bet ceiling for games; shop prices pass Infinity, they are not bets
-export function stake(w, amount, max = MAX_BET) {
+// a curse cap wins over the minimum, otherwise a cursed rich player could not bet at all
+export function minBet(w) {
+  const min = Math.max(1, floor(Math.max(0, w.balance) * MIN_BET_PCT / 100));
+  return w._betcap ? Math.min(min, w._betcap) : min;
+}
+
+// shop prices pass bet = false: they are not bets, so the curse cap does not apply
+export function stake(w, amount, bet = true) {
   if (!isInt(amount) || amount <= 0) throw new BetError("Invalid bet");
-  if (max !== Infinity && w._betcap && amount > w._betcap) throw new BetError(`Bets capped at ${w._betcap} by a curse`);
-  if (amount > max) throw new BetError(`Maximum bet is ${MAX_BET.toLocaleString("en-US")}`);
+  if (bet && w._betcap && amount > w._betcap) throw new BetError(`Bets capped at ${w._betcap} by a curse`);
   if (amount > w.balance) throw new BetError("Not enough tokens");
   w.balance -= amount;
+}
+
+// the first stake of a round; follow-ups (insurance, double, split) derive from it and skip the minimum
+export function openBet(w, amount) {
+  const min = minBet(w);
+  if (isInt(amount) && amount > 0 && amount < min && amount <= w.balance) {
+    throw new BetError(`Minimum bet is ${min.toLocaleString("en-US")} (${MIN_BET_PCT}% of your tokens)`);
+  }
+  stake(w, amount);
 }
 
 /* ================= Gains Claude Code ================= */
@@ -250,11 +292,12 @@ export function earn(w, event) {
     w.ai_today += amount;
     const before = rankOf(w).index;
     w.ai_total = (w.ai_total || 0) + amount;
-    if (rankOf(w).index > before) {
-      // each new rank gives a Black chest
-      w.free_chests.noir = (w.free_chests.noir || 0) + 1;
+    const now = rankOf(w).index;
+    if (now > before) {
       addEvent(w, 0, `Rank ${rankOf(w).name}`, "rank");
+      unlockThemes(w);
     }
+    rankRewards(w, now);
     if (event === "Stop") missionEvent(w, "claude_stop");
     w.balance += amount;
     w.earned_total += amount;
@@ -290,7 +333,7 @@ export function playSlots(w, body) {
     b.free_spins -= 1;
   } else {
     bet = body.bet;
-    stake(w, bet);
+    openBet(w, bet);
     // 2% of every paid bet feeds the progressive jackpot
     w.jackpot += floor(bet * 2 / 100);
   }
@@ -358,7 +401,7 @@ export function playRoulette(w, body) {
     rouletteWin(b.type, b.value, 1);
     total += b.amount;
   }
-  stake(w, total);
+  openBet(w, total);
   const n = rng.int(37);
   let payout = 0;
   for (const b of bets) {
@@ -460,7 +503,7 @@ export function playBlackjack(w, body) {
   if (action === "state") return h ? bjView(h) : { idle: true };
   if (action === "deal") {
     if (h) throw new BetError("A hand is already in play");
-    stake(w, body.bet);
+    openBet(w, body.bet);
     const shoe = deps.newShoe().slice(0, 40);
     const player = [shoe.pop(), shoe.pop()];
     h = { shoe, hands: [{ cards: player, bet: body.bet, doubled: false, done: false }], active: 0,
@@ -552,7 +595,7 @@ export function playMines(w, body) {
     if (g) throw new BetError("A game is already in play");
     const n = body.mines;
     if (!isInt(n) || n < 1 || n > 24) throw new BetError("Between 1 and 24 mines");
-    stake(w, body.bet);
+    openBet(w, body.bet);
     const ng = { bet: body.bet, mines: rng.sample(MINES_CELLS, n).sort((a, b) => a - b), revealed: [] };
     w.mines_game = ng;
     return minesView(ng);
@@ -611,7 +654,7 @@ export function playCrash(w, body) {
     if (auto !== null && (typeof auto !== "number" || !Number.isFinite(auto) || auto < 1.01 || auto > 1000)) {
       throw new BetError("Auto cash out between ×1.01 and ×1000");
     }
-    stake(w, body.bet);
+    openBet(w, body.bet);
     w.crash_game = { bet: body.bet, crash: crashPoint(rng.random()), t0: deps.now(), auto };
     return { done: false, bet: body.bet, elapsed: 0, multiplier: 1, auto };
   }
@@ -666,7 +709,7 @@ export function playPoker(w, body) {
   if (action === "state") return g ? pokerView(g) : { idle: true };
   if (action === "deal") {
     if (g) throw new BetError("A hand is already in play");
-    stake(w, body.bet);
+    openBet(w, body.bet);
     const d = deps.pokerDeck();
     const ng = { bet: body.bet, cards: [d.pop(), d.pop(), d.pop(), d.pop(), d.pop()], deck: d.slice(-5) };
     w.poker_game = ng;
@@ -695,6 +738,15 @@ export const GAMES = { slots: playSlots, roulette: playRoulette, blackjack: play
 
 /* ================= La Maison ================= */
 
+// one theme per tier, free at its rank, never sold
+export const RANK_THEMES = [
+  ["minuit", "Midnight", 5, ""], ["cuivre", "Copper", 10, "Bronze tier."], ["tapis", "Felt", 20, "The green of the private tables."],
+  ["velours", "Velvet", 30, ""], ["platine", "Platinum", 40, "Cold metal, sharp light."], ["rubis", "Ruby", 50, "Blood red, slowly glowing."],
+  ["saphir", "Sapphire", 60, "The deep sea, waves of light."], ["emeraude", "Emerald", 70, "A living green aura."],
+  ["diamant", "Diamond", 80, "Ice and sparkles."], ["mythe", "Mythic", 90, "A sky full of moving stars."],
+  ["legende", "The House", 99, "For the one who became the casino."],
+].map(([id, name, unlock, desc]) => ({ id: `theme:${id}`, cat: "theme", name, desc, price: null, rank: 0, unlock }));
+
 export const CATALOG = [
   { id: "free10", cat: "boost", name: "Ten free spins", desc: "Ten 25-token spins on the slots, on the house.", price: 600, rank: 0 },
   { id: "lucky", cat: "boost", name: "Lucky charm", desc: "Your next paid slots win is doubled, up to +600.", price: 900, rank: 0 },
@@ -706,10 +758,7 @@ export const CATALOG = [
   { id: "curse:freeze", cat: "curse", name: "Freeze", desc: "Their AI earns nothing for an hour.", price: 1000000, rank: 1, online: true, consent: true },
   { id: "curse:pickpocket", cat: "curse", name: "Pickpocket", desc: "Steal 10% of their tokens, up to 5,000.", price: 15000, rank: 2, online: true },
   { id: "theme:papier", cat: "theme", name: "Classic", desc: "Light or dark, your choice.", price: 0, rank: 0 },
-  { id: "theme:minuit", cat: "theme", name: "Midnight", desc: "", price: 5000, rank: 0 },
-  { id: "theme:tapis", cat: "theme", name: "Felt", desc: "The green of the private tables.", price: 8000, rank: 1 },
-  { id: "theme:cuivre", cat: "theme", name: "Copper", desc: "", price: 12000, rank: 1 },
-  { id: "theme:velours", cat: "theme", name: "Velvet", desc: "", price: 25000, rank: 2 },
+  ...RANK_THEMES,
   { id: "theme:or", cat: "theme", name: "Gold", desc: "Only in chests.", price: null, rank: 0 },
   { id: "back:bordeaux", cat: "back", name: "House", desc: "Follows the theme.", price: 0, rank: 0 },
   { id: "back:noir", cat: "back", name: "Black", desc: "Sober, almost threatening.", price: 1500, rank: 0 },
@@ -722,6 +771,8 @@ export const CATALOG = [
 CATALOG.push(...EXTRA.boosts.map(i => ({ ...i, cat: "boost" })), ...EXTRA.curses.map(i => ({ ...i, cat: "curse", online: true })));
 const ITEMS = Object.fromEntries(CATALOG.map(i => [i.id, i]));
 const EXCLUSIVES = ["theme:or", "back:or"];
+// what the four shop themes cost before they moved to the ladder
+const BOUGHT_THEMES = { "theme:minuit": 5000, "theme:tapis": 8000, "theme:cuivre": 12000, "theme:velours": 25000 };
 
 export const CHESTS = {
   maison: { name: "House chest", price: 1200, rank: 0, table: [
@@ -768,7 +819,7 @@ function shopBuy(w, body) {
   if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
   if (item.cat !== "boost" && w.owned.includes(item.id)) throw new BetError("Already in your collection");
   const price = scaledPrice(w, item.price);
-  if (price > 0) stake(w, price, Infinity);
+  if (price > 0) stake(w, price, false);
   if (item.cat === "boost") grant(w, item.id, 1);
   else {
     w.owned.push(item.id);
@@ -847,7 +898,7 @@ export function curseCast(w, id, consent = false) {
   if (item.consent && consent !== true) throw new BetError("Tick the box: you alone are responsible");
   if (rankOf(w).index < item.rank) throw new BetError(`Rank ${RANKS[item.rank][0]} required`);
   const price = scaledPrice(w, item.price);
-  stake(w, price, Infinity);
+  stake(w, price, false);
   addEvent(w, -price, `Curse, ${item.name}`, "shop");
   return item;
 }
@@ -893,8 +944,8 @@ function shopChest(w, body) {
   if ((w.free_chests[kind] || 0) > 0) w.free_chests[kind] -= 1;
   else {
     if (rankOf(w).index < chest.rank) throw new BetError(`Rank ${RANKS[chest.rank][0]} required`);
-    paid = scaledPrice(w, chest.price);
-    stake(w, paid, Infinity);
+    paid = chestPrice(w, chest.price);
+    stake(w, paid, false);
   }
   const table = chest.table;
   let [, rkind, value, rarity] = rng.weighted(table, table.map(t => t[0]));
@@ -915,7 +966,7 @@ function shopChest(w, body) {
   addHistory(w, "coffre", paid, rkind === "tokens" ? value : 0, label);
   missionEvent(w, "chest_open");
   return {
-    reward: { label, rarity, kind: rkind, item: item ? item.id : null },
+    reward: { label, rarity, kind: rkind, item: item ? item.id : null, amount: !item && rkind === "tokens" ? value : 0 },
     pool: table.map(([, k, v, r]) => ({ label: rewardLabel(k, v), rarity: r })),
     weights: table.map(t => t[0]),
   };
@@ -979,7 +1030,8 @@ export function publicShop() {
     catalog: CATALOG,
     chests: Object.fromEntries(Object.entries(CHESTS).map(([k, c]) => [k, { name: c.name, price: c.price, rank: c.rank, odds: odds(c.table) }])),
     rank_basis: "earned",
-    ranks: RANKS.map(([name, at, claude_bonus, daily]) => ({ name, at, claude_bonus, daily })),
+    tiers: TIERS,
+    ranks: RANKS.map(([name, at, claude_bonus, daily], i) => ({ name, at, claude_bonus, daily, tier: floor(i / 10) })),
   };
 }
 

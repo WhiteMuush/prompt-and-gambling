@@ -84,7 +84,7 @@ describe("slots", () => {
     assert.equal(w.jackpot, C.JACKPOT_SEED);
   });
   test("small bets feed no jackpot and win only their share of it", () => {
-    fresh({ balance: 1000, jackpot: 9000 });
+    fresh({ balance: 100, jackpot: 9000 });
     rng.weighted = () => "cherry";
     for (let i = 0; i < 20; i++) call("play/slots", { bet: 1 });
     assert.equal(w.jackpot, 9000);
@@ -102,14 +102,19 @@ describe("slots", () => {
     const r = call("play/slots", { bet: 1000 });
     assert.equal(r.payout, 1000 * 30 + C.LUCKY_MAX);
   });
-  test("maximum bet", () => {
+  test("no maximum bet, minimum is 1% of the balance", () => {
     fresh({ balance: 100000 });
-    assert.throws(() => call("play/slots", { bet: C.MAX_BET + 1 }), BetError);
+    assert.throws(() => call("play/slots", { bet: 999 }), /Minimum bet is 1,000/);
+    call("play/slots", { bet: 50000 });
+    fresh({ balance: 50 });
+    call("play/slots", { bet: 1 });
   });
-  test("shop prices above the maximum bet still work", () => {
+  test("a curse cap lowers the minimum bet", () => {
+    fresh({ balance: 100000, _betcap: 100 });
+    assert.equal(C.minBet(w), 100);
+  });
+  test("shop prices above 5,000 still work", () => {
     fresh({ balance: 100000, wagered_total: 0, ai_total: 25000 });
-    call("shop/buy", { id: "theme:tapis" });
-    assert.ok(w.owned.includes("theme:tapis"));
     call("shop/chest", { chest: "noir" });
     assert.equal(w.history.at(-1).bet, 6000);
   });
@@ -149,7 +154,7 @@ describe("roulette", () => {
     assert.equal(r.payout, 360);
   });
   test("last twelve numbers", () => {
-    for (let i = 0; i < 15; i++) call("play/roulette", { bets: [{ type: "red", amount: 1 }] });
+    for (let i = 0; i < 15; i++) call("play/roulette", { bets: [{ type: "red", amount: 10 }] });
     assert.equal(C.publicWallet(w).roulette_last.length, 12);
   });
 });
@@ -350,10 +355,35 @@ describe("house", () => {
     call("shop/buy", { id: "back:noir" });
     fails("shop/buy", { id: "back:noir" });
   });
+  test("a chest says how many tokens it gave, so the page can hold them until the reveal", () => {
+    fresh({ balance: 10000, ai_total: C.RANKS[2][1] });
+    rng.weighted = table => table[2];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 15000);
+    rng.weighted = table => table[3];
+    assert.equal(call("shop/chest", { chest: "noir" }).reward.amount, 0);
+  });
   test("free chest costs nothing", () => {
     fresh({ balance: 0, free_chests: { maison: 1, noir: 0 } });
     assert.ok(call("shop/chest", { chest: "maison" }).reward.label);
     assert.equal(w.free_chests.maison, 0);
+  });
+  test("a low-balance discount never applies to chests", () => {
+    fresh({ balance: 10000, ai_total: C.RANKS[2][1], shop: { day: C.today(), mult: 0.5 } });
+    rng.weighted = table => table[0];
+    call("shop/chest", { chest: "noir" });
+    assert.equal(w.balance, 10000 - 6000 + 2000);
+    fresh({ balance: 10000, shop: { day: C.today(), mult: 0.75 } });
+    call("shop/chest", { chest: "maison" });
+    assert.equal(w.balance, 10000 - 1200 + 400);
+  });
+  test("chests return less than their price, boosts counted at shop price and fallbacks included", () => {
+    const shop = Object.fromEntries(C.publicShop().catalog.map(i => [i.id, i.price]));
+    const worth = (kind, v) => kind === "tokens" ? v : kind === "cosmetic" ? 3000 : kind === "exclusive" ? 10000 : shop[kind] * v;
+    for (const c of Object.values(C.CHESTS)) {
+      const tot = c.table.reduce((a, t) => a + t[0], 0);
+      const ev = c.table.reduce((a, t) => a + t[0] * worth(t[1], t[2]), 0) / tot;
+      assert.ok(ev < c.price, `${c.name}: worth ${ev} for ${c.price}`);
+    }
   });
   test("chests return less than their price in tokens", () => {
     for (const c of Object.values(C.CHESTS)) {
@@ -414,22 +444,63 @@ describe("Claude Code earnings", () => {
   });
   test("rank bonus and Claude ×2", () => {
     w.last_daily = C.today();
-    w.ai_total = 8000;
+    w.ai_total = C.RANKS[30][1]; // Gold Novice, rank 30: +22%
     C.earn(w, "Stop");
-    assert.equal(w.balance, 33);
+    assert.equal(w.balance, 30);
     w.boosts.claude_x2_until = t + 600;
     t += 60;
     C.earn(w, "Stop");
-    assert.equal(w.balance, 33 + 66);
+    assert.equal(w.balance, 30 + 60);
   });
-  test("ranks follow AI points, not bets, and a new rank gives a black chest", () => {
+  test("ranks follow AI points, not bets, and a new rank gives a House chest", () => {
     w.last_daily = C.today();
+    w.daily_chest = C.today();
     w.wagered_total = 10_000_000;
     assert.equal(C.rankOf(w).name, "Looser");
-    w.ai_total = 390;
+    w.ai_total = 2990;
     C.earn(w, "Stop");
-    assert.equal(C.rankOf(w).name, "IA-Gambler I");
-    assert.equal(w.free_chests.noir, 1);
+    assert.equal(C.rankOf(w).name, "Penniless Nobody");
+    assert.equal(w.free_chests.maison, 1);
+    assert.equal(w.free_chests.noir, 0);
+    assert.equal(w.rank_best, 1);
+  });
+  test("ranks are hard: 3,000 to 540,000 AI points, about a year at the daily cap", () => {
+    assert.equal(C.RANKS[1][1], 3000);
+    assert.equal(C.RANKS.at(-1)[1], 540000);
+    assert.ok(C.RANKS.at(-1)[1] / C.AI_DAILY_CAP >= 360);
+  });
+  test("a House chest per new rank, a Black chest per new tier, never twice", () => {
+    w.last_daily = C.today();
+    w.daily_chest = C.today();
+    w.rank_best = 9;
+    w.ai_total = C.RANKS[9][1] - 10;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).index, 9);
+    assert.deepEqual([w.free_chests.maison, w.free_chests.noir], [0, 0]);
+    t += 60;
+    w.ai_total = C.RANKS[10][1] - 10;
+    C.earn(w, "Stop");
+    assert.equal(C.rankOf(w).index, 10);
+    assert.deepEqual([w.free_chests.maison, w.free_chests.noir], [1, 1]);
+    t += 60;
+    w.ai_total = C.RANKS[12][1] - 10;
+    C.earn(w, "Stop");
+    assert.deepEqual([w.free_chests.maison, w.free_chests.noir], [3, 1]);
+    assert.equal(w.rank_best, 12);
+  });
+  test("wallets from older ladders: rank_best recomputed, unopened black chests removed, once", () => {
+    const old = C.defaultWallet();
+    delete old.ranks_v3;
+    delete old.rank_best;
+    Object.assign(old, { ai_total: C.RANKS[7][1], free_chests: { maison: 2, noir: 4 } });
+    C.normalize(old);
+    assert.equal(old.free_chests.noir, 0);
+    assert.equal(old.free_chests.maison, 2);
+    assert.equal(old.rank_best, 7);
+    old.free_chests.noir = 1;
+    C.normalize(old);
+    assert.equal(old.free_chests.noir, 1);
+    assert.equal(C.normalize(C.defaultWallet()).rank_best, 0);
   });
   test("daily AI earnings cap, reset the next day", () => {
     w.last_daily = C.today();
@@ -456,6 +527,46 @@ describe("weekly pot schedule", () => {
     assert.ok(!depositsOpen(Date.parse("2026-12-11T14:59:00Z"), draw));  // 15:59 Paris
     const after = Date.parse("2026-12-11T15:00:01Z");
     assert.ok(depositsOpen(after, nextDraw(after)));
+  });
+});
+
+describe("100 ranks, themes unlocked by rank", () => {
+  test("a hundred ranks, each harder than the last, from Looser to The House Itself", () => {
+    assert.equal(C.RANKS.length, 100);
+    assert.equal(C.RANKS[0][0], "Looser");
+    assert.equal(C.RANKS[99][0], "The House Itself");
+    for (let i = 1; i < 100; i++) assert.ok(C.RANKS[i][1] > C.RANKS[i - 1][1]);
+    assert.equal(C.rankOf({ ai_total: 0 }).tier, 0);
+    assert.equal(C.rankOf({ ai_total: 1e9 }).tier, 9);
+  });
+  test("reaching a rank gives its theme for free", () => {
+    fresh({ ai_total: C.RANKS[10][1] - 1, last_daily: C.today(), rank_themes: true });
+    C.normalize(w);
+    assert.ok(!w.owned.includes("theme:cuivre"));
+    C.earn(w, "Stop");
+    assert.ok(w.owned.includes("theme:cuivre"));
+    assert.ok(w.events.some(e => e.label === "Theme unlocked, Copper"));
+  });
+  test("normalize gives every theme up to the current rank", () => {
+    const n = C.normalize({ ...C.defaultWallet(), ai_total: C.RANKS[30][1] });
+    for (const id of ["theme:minuit", "theme:cuivre", "theme:tapis", "theme:velours"]) assert.ok(n.owned.includes(id), id);
+    assert.ok(!n.owned.includes("theme:platine"));
+  });
+  test("rank themes are not for sale", () => {
+    fresh({ balance: 1e6, ai_total: 0 });
+    fails("shop/buy", { id: "theme:minuit" });
+    fails("shop/buy", { id: "theme:legende" });
+  });
+  test("themes bought before are kept and refunded once", () => {
+    const old = { ...C.defaultWallet(), balance: 0, owned: ["theme:papier", "back:bordeaux", "theme:minuit", "theme:velours"] };
+    delete old.rank_themes;
+    const n = C.normalize(old);
+    assert.equal(n.balance, 5000 + 25000);
+    assert.ok(n.owned.includes("theme:minuit") && n.owned.includes("theme:velours"));
+    assert.equal(C.normalize(n).balance, 30000);
+  });
+  test("new wallets get no refund", () => {
+    assert.equal(C.normalize(C.defaultWallet()).balance, C.START_BALANCE);
   });
 });
 
@@ -567,7 +678,7 @@ describe("the 25 boosts and 25 curses engine", () => {
     assert.equal(call("play/slots", { bet: 100 }).payout, 100 + 200);
   });
   test("a lock closes the game, with time left and who did it", () => {
-    fresh({ balance: 10000 });
+    fresh({ balance: 1000 });
     C.curseReceive(w, "curse:outoforder", "Bob");
     assert.throws(() => call("play/slots", { bet: 10 }), /closed to you for 15 min, Out of order from Bob/);
     deps.now = () => original.now() + 901;

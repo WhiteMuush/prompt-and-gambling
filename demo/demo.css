@@ -1,0 +1,17 @@
+/* demo ribbon, top center, in the room the hero leaves above the title */
+.demo-ribbon{position:fixed;z-index:60;top:8px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  max-width:calc(100vw - 24px);padding:4px 6px 4px 12px;border:1px solid var(--line);border-radius:999px;white-space:nowrap;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);
+  font:600 11px/1 "DM Sans",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.demo-ribbon b{color:var(--hl);font-weight:700}
+.demo-ribbon a{color:var(--fg);text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.demo-ribbon a:hover{border-color:var(--hl);color:var(--hl)}
+.demo-ribbon .why{overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){
+  .demo-ribbon{top:3px;padding:2px 3px 2px 10px;font-size:9px;letter-spacing:.08em;gap:6px}
+  .demo-ribbon a{padding:4px 8px}
+  .demo-ribbon .why{display:none}
+  .hero{padding-top:28px}
+}
+/* short phones: the ribbon's row is taken back from the space above the table */
+@media (max-width:600px) and (max-height:760px){main{padding-top:2px}}

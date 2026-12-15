@@ -6,8 +6,10 @@
 //   node scripts/admin.mjs players             lists the players
 //   node scripts/admin.mjs invites             lists the invites
 //   node scripts/admin.mjs password <id>       new temporary password (forgotten password)
+//   node scripts/admin.mjs balance <id> 900    sets a player's balance (logged in their ledger)
 //   node scripts/admin.mjs revoke <id>         cuts all access for a player
 //   node scripts/admin.mjs draw                draws the weekly pot now instead of Friday 16:00
+//   node scripts/admin.mjs refresh             sends every player's rank to the leaderboard again
 //   node scripts/admin.mjs reset               every account back to 0 tokens and 5 free spins
 // The admin secret is read from ~/.config/prompt-and-gambling/admin.json : { "url": "...", "token": "..." }
 import { readFileSync } from "node:fs";
@@ -41,6 +43,8 @@ if (cmd === "invite" || cmd === "invite-admin") {
 } else if (cmd === "draw") {
   const r = await call("/admin/pot/draw", {});
   console.log(r.last ? `${r.last.pseudo} took ${r.last.amount} with a ${r.last.chance}% chance` : "The pot was empty");
+} else if (cmd === "refresh") {
+  for (const p of await call("/admin/board/refresh", {})) console.log(`${p.pseudo.padEnd(20)} ${String(p.balance).padStart(9)}  ${p.rank}`);
 } else if (cmd === "board") {
   const r = await call("/admin/board");
   for (const p of r.players) console.log(`${p.pseudo.padEnd(20)} ${String(p.balance).padStart(9)}  ${p.rank}  best win ${p.biggest_win}`);
@@ -55,6 +59,9 @@ if (cmd === "invite" || cmd === "invite-admin") {
 } else if (cmd === "password" && arg) {
   const r = await call(`/admin/players/${arg}/password`, {});
   console.log(`New password for ${r.pseudo}: ${r.password}\nThey are signed out everywhere and sign in again with this one.`);
+} else if (cmd === "balance" && arg && process.argv[4] !== undefined) {
+  const r = await call(`/admin/players/${arg}/balance`, { balance: Number(process.argv[4]) });
+  console.log(`Balance set to ${r.balance}.`);
 } else if (cmd === "revoke" && arg) {
   const r = await call(`/admin/players/${arg}/revoke`, {});
   console.log(`${r.pseudo} no longer has access to the casino.`);
@@ -62,5 +69,5 @@ if (cmd === "invite" || cmd === "invite-admin") {
   const r = await call("/admin/reset", {});
   for (const p of r) console.log(`${p.pseudo.padEnd(20)} ${p.balance} tokens  ${p.rank}`);
 } else {
-  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 12).join("\n").replace(/^\/\/ ?/gm, ""));
+  console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(1, 13).join("\n").replace(/^\/\/ ?/gm, ""));
 }
