@@ -137,15 +137,15 @@ Host one casino for your colleagues on **Cloudflare's free tier**:
 never your prompts, code or file names. Invite-only, hashed passwords, one
 server-side wallet per player, strict security headers. Details in [SECURITY.md](SECURITY.md).
 
-<img align="right" src="docs/media/mobile.gif" width="240" alt="The slot machine spinning on a phone, 3D mockup">
-
 ## 📱 In your pocket
 
 Same casino on a phone, in the browser: no app to install.
 
-Perfect for the five minutes while your AI runs the test suite.
+<p align="center">
+  <img src="docs/media/mobile.gif" width="380" alt="The slot machine spinning on a phone, 3D mockup">
+</p>
 
-<br clear="right">
+Perfect for the five minutes while your AI runs the test suite.
 
 ## 🕹 Insert coin
 
