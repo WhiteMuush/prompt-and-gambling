@@ -23,10 +23,12 @@ export function createDemoApi(storage) {
 
   function post(w, route, body) {
     if (route === "shop/curse") {
-      // alone in the demo, the only target is yourself, like the local casino
+      // alone in the demo, the only target is yourself: what the curse takes comes straight back, only the price is lost
       C.curseCast(w, body?.id, body?.consent === true);
       const r = C.curseReceive(w, body.id, "You");
-      return { outcome: r.outcome, stolen: r.stolen || 0, spins: r.spins || 0, balance: w.balance };
+      w.balance += r.stolen || 0;
+      w.boosts.free_spins += r.spins || 0;
+      return { outcome: r.outcome, stolen: 0, spins: 0, balance: w.balance };
     }
     return C.handle(w, route, body);
   }

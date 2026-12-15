@@ -89,6 +89,23 @@ test("alone in the demo, a curse lands on yourself", () => {
   assert.ok(r.body.balance < before);
 });
 
+test("a curse that takes chips or spins from yourself costs only its price", () => {
+  storage.setItem(KEY, JSON.stringify({ ...C.defaultWallet(), balance: 100_000, ai_total: 1e9 }));
+  api = createDemoApi(storage);
+  for (const curse of C.publicShop().catalog.filter(i => i.cat === "curse" && (i.id === "curse:pickpocket" || ["steal", "spins"].includes(i.effect?.t)))) {
+    const w = JSON.parse(storage.getItem(KEY));
+    w.balance = 100_000;
+    w.boosts.free_spins = 10;
+    storage.setItem(KEY, JSON.stringify(w));
+    const price = C.scaledPrice(C.normalize(JSON.parse(storage.getItem(KEY))), curse.price);
+    const r = api.request("POST", "shop/curse", { id: curse.id, target: "me", consent: true });
+    assert.equal(r.status, 200, curse.id);
+    assert.equal(r.body.balance, 100_000 - price, curse.id);
+    assert.equal(r.body.stolen, 0, curse.id);
+    assert.equal(JSON.parse(storage.getItem(KEY)).boosts.free_spins, 10, curse.id);
+  }
+});
+
 test("a damaged saved wallet starts over instead of breaking the page", () => {
   storage.setItem(KEY, "{not json");
   assert.ok(createDemoApi(storage).request("GET", "wallet").body.balance >= C.START_BALANCE);
