@@ -76,6 +76,7 @@ Space spins or deals. At blackjack: H hit, S stand, D double, P split. Escape cl
 | `statusline.py` | Claude Code status line |
 | `static/` | page, styles, display logic, synthesized sound |
 | `data/wallet.json` | the wallet; a damaged file is kept as `wallet.corrupt-*.json` |
+| `demo/` | the playable demo on GitHub Pages: the online engine answers the page in the browser |
 
 ## Commands
 
@@ -90,6 +91,17 @@ To test without touching your real balance:
 ```sh
 CASINO_DATA=/tmp/casino-test CASINO_PORT=7778 python3 server.py
 ```
+
+## Playable demo
+
+The demo on GitHub Pages runs the online engine (`online/src/casino.js`) inside the browser: `demo/api.js` answers the page's `/api` calls, the wallet stays in the visitor's `localStorage`, and a simulated AI earns chips at the online pace (one reply a minute, one tool every 30 seconds). There is no leaderboard, Big draw or curse on other players, since those need a server.
+
+```sh
+node demo/build.mjs              # builds the site in _site/ (needs npm ci in online/ first)
+node --test demo/test/           # demo tests, also run by npm test in online/
+```
+
+The `Demo on GitHub Pages` workflow builds and publishes it on every push to `main` that touches the page, the engine or the demo.
 
 ## Online version, with your colleagues
 
