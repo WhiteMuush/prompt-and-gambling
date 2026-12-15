@@ -2,3 +2,4 @@ data/
 __pycache__/
 # font under a personal-use license, never redistributed
 static/fonts/Thunder-*
+_site/

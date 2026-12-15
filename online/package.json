@@ -3,12 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js ../demo/test/*.test.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test:rows": "node test/rows/budget.mjs"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "wrangler": "4.172.1"
   }
 }
