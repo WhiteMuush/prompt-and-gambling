@@ -46,8 +46,8 @@ There is no maximum bet. The opening bet of a round (a spin, a deal, the total o
 The `Stop` and `PostToolUse` hooks in `~/.claude/settings.json` run `earn.py`:
 
 - +25 per finished reply, +5 per tool used;
-- daily bonus from 200 to 1,000 depending on your rank;
-- rank bonus on these earnings (up to +50%), doubled with the Claude ×2 boost.
+- daily bonus from 150 to 3,120 depending on your rank;
+- rank bonus on these earnings (up to +74%), doubled with the Claude ×2 boost.
 
 Online the pace is strict, and enforced by the server: +25 for a reply (at most once a minute), +2 for a tool (at most once every 30 seconds), 1,500 points a day at most. The hook only reports the event type; the server alone decides what it is worth. Online ranks follow AI points earned (3,000 up to 540,000 points, about a year at the daily cap), so replaying games cannot farm them. The Claude Code status line shows your balance (`statusline.py`).
 
