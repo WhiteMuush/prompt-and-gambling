@@ -768,7 +768,7 @@ body[data-theme=legende]{background:radial-gradient(60vmax 40vmax at 50% 120%,rg
 
 /* rank names: the higher the tier, the louder the name */
 .rk{display:inline-block}
-.rk.t0{color:var(--muted);font-style:italic;opacity:.75;animation:rk-sad 5s ease-in-out infinite;transform-origin:left bottom}
+.rk.t0{color:var(--muted);font-style:italic;opacity:.75}
 .rk.t1{color:#cd7f32}
 .rk.t2,.rk.t3,.rk.t4,.rk.t5,.rk.t6,.rk.t7,.rk.t8,.rk.t9{background-clip:text;-webkit-background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .rk.t2{background-image:linear-gradient(180deg,#f4f4f4,#9c9c9c)}
@@ -783,7 +783,6 @@ body[data-theme=legende]{background:radial-gradient(60vmax 40vmax at 50% 120%,rg
 .rk.t9{position:relative;background-image:linear-gradient(90deg,#ff3d6e,#ffd34d,#46f0a6,#5cb2ff,#cfa8ff,#ff3d6e);background-size:400% 100%;animation:rk-shine 2s linear infinite,rk-mythic 1s ease-in-out infinite;filter:drop-shadow(0 0 10px rgba(255,211,77,.6))}
 .rk.t9::after{content:"";position:absolute;inset:-.2em -.4em;border-radius:.3em;background:radial-gradient(closest-side,rgba(255,211,77,.25),transparent);z-index:-1;animation:rk-aura 1s ease-in-out infinite}
 .rk.r99{animation:rk-shine 1.2s linear infinite,rk-mythic .5s ease-in-out infinite,rk-quake .25s linear infinite;filter:drop-shadow(0 0 18px #ffd34d) drop-shadow(0 0 4px #fff)}
-@keyframes rk-sad{50%{transform:rotate(-2deg) translateY(1px)}}
 @keyframes rk-shine{from{background-position:100% 0}to{background-position:-200% 0}}
 @keyframes rk-float{50%{transform:translateY(-3px)}}
 @keyframes rk-twinkle{0%,100%{opacity:0;transform:scale(.4) rotate(0)}50%{opacity:1;transform:scale(1.2) rotate(90deg)}}
@@ -815,7 +814,6 @@ body[data-theme=legende]{background:radial-gradient(60vmax 40vmax at 50% 120%,rg
 .rankup .gift{font:400 clamp(16px,2vw,26px)/1.2 "DM Serif Display",serif;color:var(--hl)}
 .rankup>*{animation:ru-in .7s cubic-bezier(.2,1.4,.3,1) both}
 .rankup .rk{animation-delay:.12s} .rankup .gift{animation-delay:.5s}
-.rankup .rk.t0{animation:ru-in .7s cubic-bezier(.2,1.4,.3,1) .12s both,rk-sad 5s ease-in-out infinite}
 .rankup.out{animation:ru-out .6s ease-in forwards}
 .rankup{background:radial-gradient(circle,color-mix(in srgb,var(--bg) 80%,transparent),color-mix(in srgb,var(--bg) 55%,transparent))}
 .rankup.big{background:radial-gradient(circle,color-mix(in srgb,var(--bg) 70%,transparent),color-mix(in srgb,var(--bg) 92%,transparent))}
