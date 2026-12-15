@@ -31,9 +31,15 @@ function send(event) {
   }).catch(() => { delete lastSent[event]; });
 }
 
-export const PromptPointsPlugin = async () => ({
-  "tool.execute.after": async () => send("tool"),
-  event: async ({ event }) => {
-    if (event.type === "session.idle") send("reply");
+// OpenCode requires a default export with an id and a setup (or effect) function.
+export default {
+  id: "prompt-points",
+  async setup() {
+    return {
+      "tool.execute.after": async () => send("tool"),
+      event: async ({ event }) => {
+        if (event.type === "session.idle") send("reply");
+      },
+    };
   },
-});
+};
