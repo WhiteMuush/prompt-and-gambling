@@ -890,3 +890,38 @@ body.ru-quake main{animation:shake .5s linear 3}
 @media (max-height:520px){
   nav{max-width:420px;width:calc(100% - 24px)}
 }
+
+/* phone: let it breathe — wider gutters, smaller pieces, more space between them */
+@media (max-width:600px),(max-height:520px){
+  body{--sym:min(116px,16vh)}
+  .hero{padding-left:24px;padding-right:24px;padding-top:max(22px,env(safe-area-inset-top))}
+  main{padding:12px 24px calc(100px + env(safe-area-inset-bottom))}
+  .machine{padding:16px 16px 10px}
+  .reels{gap:10px}
+  .controls{gap:16px 12px;padding-top:24px}
+  .controls .row{gap:12px}
+  .betbox{gap:10px}
+  .chips{gap:10px}
+  .maison{gap:20px}
+  .subnav{gap:10px}
+  .items,.items:has(.item:nth-child(5)){gap:14px}
+  .item{padding:14px;gap:12px}
+  .item h3{font-size:19px}
+  .item .glyph{font-size:28px;padding-top:10px;padding-bottom:10px;min-height:0;height:auto}
+  .games-menu:popover-open{padding:24px 24px max(24px,env(safe-area-inset-bottom));gap:20px}
+  .games-list{gap:12px}
+}
+@media (max-width:600px){
+  nav{left:28px;right:28px;bottom:max(16px,env(safe-area-inset-bottom));padding:2px 8px}
+  .board{gap:4px}
+}
+@media (max-width:600px) and (max-height:600px){
+  #wheel{width:min(104px,16vh)}
+  .controls{padding-top:10px;row-gap:8px}
+  .board{grid-auto-rows:min(27px,3.2vh)}
+}
+@media (max-width:600px) and (max-height:600px){
+  .hero{padding-top:12px}
+  main{padding-top:4px;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .roulette-table .result{min-height:20px;margin:0;font-size:18px}
+}
