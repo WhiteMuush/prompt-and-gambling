@@ -1,6 +1,7 @@
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const phone = matchMedia("(max-width:600px), (max-height:520px)");
 const sleep = ms => new Promise(r => setTimeout(r, REDUCE ? 0 : ms));
 const fmt = n => n.toLocaleString("en-US");
 const easeOut = (t, p = 3) => 1 - (1 - t) ** p;
@@ -225,6 +226,7 @@ const rulesFor = id => { $("#rules-btn").hidden = !RULES[id]; placeRules(); };
 // keep the Rules pill glued to the left of the nav bar, whatever its width (above it on a phone)
 function placeRules() {
   const nav = $("nav"), btn = $("#rules-btn"), mode = $("#mode");
+  if (phone.matches) { for (const b of [$("#sound"), mode, btn]) b.style.left = b.style.bottom = ""; return; }
   {
     // sound then light/dark, to the right of the bar (above it on a phone)
     const n = nav.getBoundingClientRect(), pills = [$("#sound"), mode].filter(b => !b.hidden);
@@ -1507,3 +1509,37 @@ if (ONLINE && location.hash === "#compte") {
   pane = "compte";
   location.hash = "maison";
 }
+
+/* ---------- Phone: one "Games" sheet instead of nine tabs ---------- */
+const menu = $("#games-menu"), gamesBtn = $(".games-btn");
+const otherTabs = ["pot", "classement", "maison"];
+$$(".tab[data-game]").filter(t => !otherTabs.includes(t.dataset.game)).forEach(tab => {
+  tab.classList.add("is-game");
+  const item = document.createElement("button");
+  item.className = "ghost";
+  item.textContent = tab.textContent;
+  item.dataset.open = tab.dataset.game;
+  item.onclick = () => { menu.hidePopover(); tab.click(); };
+  $(".games-list").append(item);
+});
+// the "Games" entry and the sheet follow whichever tab is active, however it was opened
+function markGame() {
+  const id = $(".tab.active[data-game]").dataset.game;
+  gamesBtn.classList.toggle("active", !otherTabs.includes(id));
+  $$(".games-list button").forEach(b => b.setAttribute("aria-current", b.dataset.open === id));
+}
+new MutationObserver(markGame).observe($("nav"), { subtree: true, attributeFilter: ["class"] });
+markGame();
+// on a phone, Rules sit next to the title, sound and light/dark inside the sheet
+function arrange() {
+  if (phone.matches) {
+    $(".hero").insertBefore($("#rules-btn"), $(".balance"));
+    $(".games-tools").append($("#sound"), $("#mode"));
+  } else {
+    if (menu.matches(":popover-open")) menu.hidePopover();
+    menu.after($("#rules-btn"), $("#sound"), $("#mode"));
+  }
+  placeRules();
+}
+phone.addEventListener("change", arrange);
+arrange();
